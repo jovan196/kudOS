@@ -26,17 +26,33 @@ clean:
 
 
 
+# kernel:
+# 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/kernel-entrypoint.s -o $(OUTPUT_FOLDER)/kernel-entrypoint.o
+# # TODO: Compile C file with CFLAGS
+# 	@$(LIN) $(LFLAGS) bin/*.o -o $(OUTPUT_FOLDER)/kernel
+# 	@echo Linking object files and generate elf32...
+# 	@rm -f *.o
+
+# iso: kernel
+# 	@mkdir -p $(OUTPUT_FOLDER)/iso/boot/grub
+# 	@cp $(OUTPUT_FOLDER)/kernel     $(OUTPUT_FOLDER)/iso/boot/
+# 	@cp other/grub1                 $(OUTPUT_FOLDER)/iso/boot/grub/
+# 	@cp $(SOURCE_FOLDER)/menu.lst   $(OUTPUT_FOLDER)/iso/boot/grub/
+# # TODO: Create ISO image
+# 	@rm -r $(OUTPUT_FOLDER)/iso/
+
 kernel:
-	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/kernel-entrypoint.s -o $(OUTPUT_FOLDER)/kernel-entrypoint.o
-# TODO: Compile C file with CFLAGS
+	@$(ASM) $(AFLAGS) src/kernel_loader.s -o bin/kernel_loader.o
+	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/kernel.c -o bin/kernel.o
+	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/cpu/gdt.c -o bin/gdt.o    # Kompilasi file C
 	@$(LIN) $(LFLAGS) bin/*.o -o $(OUTPUT_FOLDER)/kernel
 	@echo Linking object files and generate elf32...
-	@rm -f *.o
+	@rm -f bin/*.o
 
 iso: kernel
 	@mkdir -p $(OUTPUT_FOLDER)/iso/boot/grub
 	@cp $(OUTPUT_FOLDER)/kernel     $(OUTPUT_FOLDER)/iso/boot/
 	@cp other/grub1                 $(OUTPUT_FOLDER)/iso/boot/grub/
 	@cp $(SOURCE_FOLDER)/menu.lst   $(OUTPUT_FOLDER)/iso/boot/grub/
-# TODO: Create ISO image
+	@genisoimage -R -b boot/grub/grub1 -no-emul-boot -boot-load-size 4 -A os -input-charset utf8 -quiet -boot-info-table -o $(OUTPUT_FOLDER)/OS2025.iso $(OUTPUT_FOLDER)/iso   # Generate ISO image
 	@rm -r $(OUTPUT_FOLDER)/iso/

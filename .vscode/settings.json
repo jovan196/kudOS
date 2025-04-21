@@ -1,3 +1,11 @@
 {
     "debug.onTaskErrors": "debugAnyway",
+    "files.associations": {
+        "stdint.h": "c",
+        "kernel-entrypoint.h": "c",
+        "interrupt.h": "c",
+        "gdt.h": "c",
+        "keyboard.h": "c",
+        "framebuffer.h": "c"
+    },
 }

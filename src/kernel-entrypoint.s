@@ -1,6 +1,8 @@
 global loader       ; the entry symbol for ELF
 global load_gdt     ; load GDT table
+global keyboard_isr_asm  ; keyboard interrupt handler
 extern kernel_setup ; kernel
+extern keyboard_isr ; C keyboard handler
 
 KERNEL_STACK_SIZE equ 4096           ; size of stack in bytes
 MAGIC_NUMBER      equ 0x1BADB002     ; define the magic number constant
@@ -27,6 +29,12 @@ loader:                                        ; the loader label (defined as en
 .loop:
     jmp .loop                                  ; loop forever
 
+; Keyboard ISR
+keyboard_isr_asm:
+    pusha
+    call keyboard_isr
+    popa
+    iret
 
 ; More details: https://en.wikibooks.org/wiki/X86_Assembly/Protected_Mode
 load_gdt:
@@ -49,4 +57,6 @@ flush_cs:
     mov ds, ax
     mov es, ax
     ret
+
+section .note.GNU-stack
 

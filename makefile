@@ -32,14 +32,17 @@ build: iso
 # Build kernel binary
 kernel:
 	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/kernel-entrypoint.s -o $(OUTPUT_FOLDER)/kernel_entry.o
-	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/keyboard_isr.asm -o $(OUTPUT_FOLDER)/keyboard_isr.o
 	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/kernel.c -o $(OUTPUT_FOLDER)/kernel.o
 	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/framebuffer.c -o $(OUTPUT_FOLDER)/framebuffer.o
 	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/portio.c -o $(OUTPUT_FOLDER)/portio.o
 	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/idt.c -o $(OUTPUT_FOLDER)/idt.o
 	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/interrupt.c -o $(OUTPUT_FOLDER)/interrupt.o
 	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/keyboard.c -o $(OUTPUT_FOLDER)/keyboard.o
+	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/utility.c -o $(OUTPUT_FOLDER)/utility.o
+	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/kprintf.c -o $(OUTPUT_FOLDER)/kprintf.o
 	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/cpu/gdt.c -o $(OUTPUT_FOLDER)/gdt.o
+	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/stdlib/string.c -o $(OUTPUT_FOLDER)/string.o
+	@echo "Compiling to ELF (ISO)"
 	@$(LD) $(LFLAGS) -o $(OUTPUT_FOLDER)/kernel \
 		$(OUTPUT_FOLDER)/kernel_entry.o \
 		$(OUTPUT_FOLDER)/kernel.o \
@@ -48,9 +51,10 @@ kernel:
 		$(OUTPUT_FOLDER)/idt.o \
 		$(OUTPUT_FOLDER)/interrupt.o \
 		$(OUTPUT_FOLDER)/keyboard.o \
-		$(OUTPUT_FOLDER)/keyboard_isr.o \
+		$(OUTPUT_FOLDER)/utility.o \
+		$(OUTPUT_FOLDER)/kprintf.o \
+		$(OUTPUT_FOLDER)/string.o \
 		$(OUTPUT_FOLDER)/gdt.o
-
 
 # Generate ISO with GRUB
 iso: kernel

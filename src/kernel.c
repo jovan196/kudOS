@@ -6,6 +6,8 @@
 #include "header/cpu/idt.h"
 #include "header/interrupt.h"
 #include "header/keyboard.h"
+#include "header/kprintf.h"
+#include "header/utility.h"
 
 extern void keyboard_isr_asm(void); 
 extern struct GDTR _gdt_gdtr;
@@ -25,12 +27,27 @@ void kernel_setup_gdt_test(void) {
 
 void kernel_setup(void) {
     framebuffer_clear();
-    framebuffer_write(3, 8,  'H', 0, 0xF);
-    framebuffer_write(3, 9,  'a', 0, 0xF);
-    framebuffer_write(3, 10, 'i', 0, 0xF);
-    framebuffer_write(3, 11, '!', 0, 0xF);
-    framebuffer_set_cursor(3, 10);
 
+    // Display kudOS ASCII Art Logo with basic ASCII
+    printf("\n\n");
+    printf("    k   k  u   u  d d    OO   SSSS \n");
+    printf("    k  k   u   u  d  d  O  O  S    \n");
+    printf("    kkk    u   u  d   d O  O   SSS \n");
+    printf("    k  k   u   u  d  d  O  O      S\n");
+    printf("    k   k   uuu   ddd    OO   SSSS \n");
+    printf("\n         OS-2025 Edition\n\n");
+
+    // Wait for 15 seconds to show the logo
+    delay_ms(15000);
+    
+    // Clear screen for keyboard input
+    clear_screen();
+    
+    // Set up cursor position
+    framebuffer_set_cursor(0, 0);
+    printf("Ketikkan sesuatu (SHIFT dan CAPS LOCK disupport): ");
+
+    // Initialize interrupt handling
     idt_initialize();                                 
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);    
     pic_remap();                                     

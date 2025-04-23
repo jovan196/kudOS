@@ -41,6 +41,9 @@ static const char keyboard_shift_map[128] = {
     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0
 };
 
+// External reference to the logo display state
+extern int logo_display_active;
+
 char keyboard_read_char(void) {
     uint8_t scancode = in(KEYBOARD_DATA_PORT);
     
@@ -88,12 +91,24 @@ char keyboard_read_char(void) {
 
 void keyboard_isr(void) {
     char c = keyboard_read_char();
-    if (c != 0) {
-        if (c == '\b') {
-            handle_backspace();
-        } else {
-            kputchar(c);
+    
+    // Check if we're in logo display mode
+    if (logo_display_active) {
+        if (c != 0) {  // Any valid keypress
+            logo_display_active = 0;
+            clear_display();
+            printf("Ketikkan sesuatu (SHIFT dan CAPS LOCK disupport): ");
+        }
+    } else {
+        // Normal keyboard handling (when not in logo mode)
+        if (c != 0) {
+            if (c == '\b') {
+                handle_backspace();
+            } else {
+                kputchar(c);
+            }
         }
     }
+    
     pic_ack(IRQ_KEYBOARD);
 }

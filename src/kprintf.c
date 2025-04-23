@@ -113,35 +113,30 @@ void handle_backspace(void) {
     if (cursor_col > 0) {
         // Move back one position
         cursor_col--;
+        
+        // Clear the character at current position
+        int index = cursor_row * VGA_WIDTH + cursor_col;
+        vga_buffer[index] = (default_color << 8) | ' ';
     } 
     else if (cursor_row > 0) {
-        // Move to end of previous line, finding the last non-space character
+        // Move up one line
         cursor_row--;
-        
-        // Find the last non-space character on the previous line
-        cursor_col = VGA_WIDTH - 1;
-        int index = cursor_row * VGA_WIDTH + cursor_col;
-        
-        // Walk back from the end to find first non-space character
-        while (cursor_col > 0 && ((vga_buffer[index] & 0xFF) == ' ')) {
-            cursor_col--;
-            index--;
+        // Find last non-space character on that line
+        int col, idx;
+        for (col = VGA_WIDTH - 1; col >= 0; col--) {
+            idx = cursor_row * VGA_WIDTH + col;
+            if ((vga_buffer[idx] & 0xFF) != ' ')
+                break;
         }
-        
-        // If we found an actual character, move one position forward
-        // (so we're at the position after the last character)
-        if ((vga_buffer[index] & 0xFF) != ' ') {
-            cursor_col++;
-            if (cursor_col >= VGA_WIDTH) {
-                cursor_col = 0;
-                cursor_row++;
-            }
+        // Position cursor just after that character (or at 0 if none)
+        cursor_col = (col < 0) ? 0 : (col + 1);
+        // Delete the character before the cursor
+        if (cursor_col > 0) {
+            cursor_col--;
+            idx = cursor_row * VGA_WIDTH + cursor_col;
+            vga_buffer[idx] = (default_color << 8) | ' ';
         }
     }
-    
-    // Clear the character at current position
-    int index = cursor_row * VGA_WIDTH + cursor_col;
-    vga_buffer[index] = (default_color << 8) | ' ';
     
     // Update hardware cursor
     update_hardware_cursor();

@@ -12,6 +12,9 @@
 extern void keyboard_isr_asm(void); 
 extern struct GDTR _gdt_gdtr;
 
+// Flag to track if we're in logo display mode
+int logo_display_active = 1;
+
 void kernel_setup_register_test(void) {
     uint32_t a;
     uint32_t volatile b = 0x0000BABE;
@@ -26,34 +29,42 @@ void kernel_setup_gdt_test(void) {
 }
 
 void kernel_setup(void) {
-    framebuffer_clear();
-
-    // Display kudOS ASCII Art Logo with basic ASCII
-    printf("\n\n");
-    printf("    k   k  u   u  d d    OO   SSSS \n");
-    printf("    k  k   u   u  d  d  O  O  S    \n");
-    printf("    kkk    u   u  d   d O  O   SSS \n");
-    printf("    k  k   u   u  d  d  O  O      S\n");
-    printf("    k   k   uuu   ddd    OO   SSSS \n");
-    printf("\n         OS-2025 Edition\n\n");
-
-    // Wait for 15 seconds to show the logo
-    delay_ms(15000);
+    clear_display();
     
-    // Clear screen for keyboard input
-    clear_screen();
+    // Cleaner kudOS ASCII logo with proper lowercase 'd'
+    printf("                                      ,----..               \n");
+    printf("      ,-.                            /   /   \\   .--.--.    \n");
+    printf("  ,--/ /|                    ,---,  /   .     : /  /    '.  \n");
+    printf(",--. :/ |          ,--,    ,---.'| .   /   ;.  \\  :  /`. /  \n");
+    printf(":  : ' /         ,'_ /|    |   | :.   ;   /  ` ;  |  |--`   \n");
+    printf("|  '  /     .--. |  | :    |   | |;   |  ; \\ ; |  :  ;_     \n");
+    printf("'  |  :   ,'_ /| :  . |  ,--.__| ||   :  | ; | '\\  \\    `.  \n");
+    printf("|  |   \\  |  ' | |  . . /   ,'   |.   |  ' ' ' : `----.   \\ \n");
+    printf("'  : |. \\ |  | ' |  | |.   '  /  |'   ;  \\; /  | __ \\  \\  | \n");
+    printf("|  | ' \\ \\:  | : ;  ; |'   ; |:  | \\   \\  ',  / /  /`--'  / \n");
+    printf("'  : |--' '  :  `--'   \\   | '/  '  ;   :    / '--'.     /  \n");
+    printf(";  |,'    :  ,      .-./   :    :|   \\   \\ .'    `--'---'   \n");
+    printf("'--'       `--`----'    \\   \\  /      `---`                 \n");
+    printf("                         `----'                             \n");
     
-    // Set up cursor position
-    framebuffer_set_cursor(0, 0);
-    printf("Ketikkan sesuatu (SHIFT dan CAPS LOCK disupport): ");
-
+    printf("\nOS-2025 Edition\n");
+    printf("\nPress any key to start\n");
+    
     // Initialize interrupt handling
     idt_initialize();                                 
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);    
     pic_remap();                                     
     activate_keyboard_interrupt();                    
-    __asm__ volatile("sti");                        
-
+    __asm__ volatile("sti");
+    
+    // Instead of a timer, we'll wait for a keypress in the main loop
+    while (logo_display_active) {
+        // Wait for keyboard interrupt to change logo_display_active
+    }
+    
+    // No need for cursor positioning and text display here anymore
+    // It's now handled in the keyboard ISR
+    
     while (true);
 }
 

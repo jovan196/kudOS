@@ -65,6 +65,17 @@ void kernel_setup(void) {
     // No need for cursor positioning and text display here anymore
     // It's now handled in the keyboard ISR
     
+    // load_gdt(&_gdt_gdtr);
+    // pic_remap();
+    // activate_keyboard_interrupt();
+    // initialize_idt();
+    // framebuffer_clear();
+    // framebuffer_set_cursor(0, 0);
+
+    // struct BlockBuffer b;
+    // for (int i = 0; i < 512; i++) b.buf[i] = i % 16;
+    // write_blocks(&b, 17, 1);
+
     while (true);
 }
 

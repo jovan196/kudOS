@@ -3,6 +3,12 @@
 
 #include <stdint.h>
 
+#define BLOCK_SIZE 512  
+// Block buffer structure
+struct BlockBuffer {
+    uint8_t buf[BLOCK_SIZE];  
+};
+
 // ATA Status Register Flags
 #define ATA_STATUS_BSY  0x80 // Busy
 #define ATA_STATUS_RDY  0x40 // Drive Ready
@@ -36,7 +42,6 @@
 #define ATA_PORT_COMMAND        0x1F7 // Write Only
 
 // Constants
-#define BLOCK_SIZE       512
 #define HALF_BLOCK_SIZE  (BLOCK_SIZE / 2) // Size in words (16-bit)
 
 /**

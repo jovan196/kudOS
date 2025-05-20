@@ -18,47 +18,48 @@ LFLAGS        = -T $(SOURCE_FOLDER)/linker.ld -melf_i386
 
 DISK_NAME	  = storage
 
-# Run using QEMU
-run: all
-	@qemu-system-i386 -s -S -drive file=storage.bin,format=raw,if=ide,index=0,media=disk -cdrom OS2025.iso
+# Object files
+OBJ = \
+	$(OUTPUT_FOLDER)/kernel_entry.o \
+	$(OUTPUT_FOLDER)/kernel.o \
+	$(OUTPUT_FOLDER)/framebuffer.o \
+	$(OUTPUT_FOLDER)/portio.o \
+	$(OUTPUT_FOLDER)/idt.o \
+	$(OUTPUT_FOLDER)/interrupt.o \
+	$(OUTPUT_FOLDER)/keyboard.o \
+	$(OUTPUT_FOLDER)/utility.o \
+	$(OUTPUT_FOLDER)/kprintf.o \
+	$(OUTPUT_FOLDER)/gdt.o \
+	$(OUTPUT_FOLDER)/string.o \
+	$(OUTPUT_FOLDER)/disk.o \
+	$(OUTPUT_FOLDER)/fs_cache.o \
+	$(OUTPUT_FOLDER)/dma.o \
+	$(OUTPUT_FOLDER)/pci_hotplug.o \
+	$(OUTPUT_FOLDER)/forensic.o
 
-all: build
+# Pattern rules
+$(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(CC) $(CFLAGS) -c $< -o $@
 
-# Clean build files
-clean:
-	rm -rf *.o *.iso $(OUTPUT_FOLDER)/kernel $(OUTPUT_FOLDER)/*.o
+$(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/cpu/%.c
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(CC) $(CFLAGS) -c $< -o $@
 
-# Build kernel and ISO
-build: iso
+$(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/stdlib/%.c
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(CC) $(CFLAGS) -c $< -o $@
 
-# Build kernel binary
-kernel:
-	@$(ASM) $(AFLAGS) $(SOURCE_FOLDER)/kernel-entrypoint.s -o $(OUTPUT_FOLDER)/kernel_entry.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/kernel.c -o $(OUTPUT_FOLDER)/kernel.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/framebuffer.c -o $(OUTPUT_FOLDER)/framebuffer.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/portio.c -o $(OUTPUT_FOLDER)/portio.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/idt.c -o $(OUTPUT_FOLDER)/idt.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/interrupt.c -o $(OUTPUT_FOLDER)/interrupt.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/keyboard.c -o $(OUTPUT_FOLDER)/keyboard.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/utility.c -o $(OUTPUT_FOLDER)/utility.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/kprintf.c -o $(OUTPUT_FOLDER)/kprintf.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/cpu/gdt.c -o $(OUTPUT_FOLDER)/gdt.o
-	@$(CC) $(CFLAGS) $(SOURCE_FOLDER)/stdlib/string.c -o $(OUTPUT_FOLDER)/string.o
-	@echo "Compiling to ELF (ISO)"
-	@$(LD) $(LFLAGS) -o $(OUTPUT_FOLDER)/kernel \
-		$(OUTPUT_FOLDER)/kernel_entry.o \
-		$(OUTPUT_FOLDER)/kernel.o \
-		$(OUTPUT_FOLDER)/framebuffer.o \
-		$(OUTPUT_FOLDER)/portio.o \
-		$(OUTPUT_FOLDER)/idt.o \
-		$(OUTPUT_FOLDER)/interrupt.o \
-		$(OUTPUT_FOLDER)/keyboard.o \
-		$(OUTPUT_FOLDER)/utility.o \
-		$(OUTPUT_FOLDER)/kprintf.o \
-		$(OUTPUT_FOLDER)/string.o \
-		$(OUTPUT_FOLDER)/gdt.o
+$(OUTPUT_FOLDER)/kernel_entry.o: $(SOURCE_FOLDER)/kernel-entrypoint.s
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(ASM) $(AFLAGS) $< -o $@
 
-# Generate ISO with GRUB
+# Build kernel
+kernel: $(OBJ)
+	@echo "Linking kernel ELF"
+	@$(LD) $(LFLAGS) -o $(OUTPUT_FOLDER)/kernel $(OBJ)
+
+# ISO generation
 iso: kernel
 	@mkdir -p $(OUTPUT_FOLDER)/iso/boot/grub
 	@cp $(OUTPUT_FOLDER)/kernel $(OUTPUT_FOLDER)/iso/boot/
@@ -69,5 +70,21 @@ iso: kernel
 		-o $(OUTPUT_FOLDER)/$(ISO_NAME).iso $(OUTPUT_FOLDER)/iso
 	@rm -rf $(OUTPUT_FOLDER)/iso
 
+# Create virtual disk
 disk:
+	@mkdir -p $(OUTPUT_FOLDER)
 	@qemu-img create -f raw $(OUTPUT_FOLDER)/$(DISK_NAME).bin 4M
+
+# Aggregate targets
+build: kernel iso
+all: disk build
+
+# Run under QEMU
+run: all
+	@qemu-system-i386 -nographic -s -S \
+		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
+		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
+
+# Clean
+clean:
+	@rm -rf $(OUTPUT_FOLDER)/*.o $(OUTPUT_FOLDER)/kernel $(OUTPUT_FOLDER)/*.iso

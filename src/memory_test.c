@@ -43,6 +43,25 @@ void test_memory_volatility(void) {
         return;
     }
     
+    // Verify guard pages
+    uint8_t* guard_start = (uint8_t*)test_ptr - 4096;
+    uint8_t* guard_end = (uint8_t*)test_ptr + alloc_size;
+    
+    bool guard_valid = true;
+    for (int i = 0; i < 4096; i++) {
+        if (guard_start[i] != 0xDE || guard_end[i] != 0xDE) {
+            guard_valid = false;
+            break;
+        }
+    }
+    
+    printf("Guard page verification: %s\n", guard_valid ? "PASSED" : "FAILED");
+    if (!guard_valid) {
+        printf("ERROR: Guard page corruption detected!\n");
+        printf("Expected: 0xDE, Found: start=0x%02x, end=0x%02x\n",
+               guard_start[0], guard_end[0]);
+    }
+    
     // Free test allocation
     memory_free(test_ptr);
     printf("Basic allocation test passed\n");
@@ -50,39 +69,60 @@ void test_memory_volatility(void) {
     // Try the full test
     alloc_size = ((sizeof(test_data_t) + 4095) / 4096) * 4096;
     printf("\nAllocating main test buffer (%u bytes)...\n", (uint32_t)alloc_size);
+    
     test_data_t* volatile_mem = (test_data_t*)memory_alloc(alloc_size);
-    
-    printf("Attempting to allocate %u bytes...\n", (uint32_t)alloc_size);
-    
     if (!volatile_mem) {
         printf("Failed to allocate volatile memory\n");
         return;
     }
     
-    printf("Successfully allocated memory at 0x%08x\n", (uint32_t)volatile_mem);
+    printf("Successfully allocated memory at 0x%08x\n", (unsigned int)volatile_mem);
+    
+    // Print memory region info
+    printf("Memory region: 0x%08x to 0x%08x (size: %u bytes)\n",
+           (unsigned int)volatile_mem,
+           (unsigned int)((char*)volatile_mem + alloc_size - 1),
+           (unsigned int)alloc_size);
     
     // Initialize test data
     volatile_mem->magic = 0xDEADBEEF;
+    memset(volatile_mem->data, 0, 1024); // Clear first
     for (int i = 0; i < 1024; i++) {
-        volatile_mem->data[i] = i % 256;
+        volatile_mem->data[i] = (uint8_t)(i % 256);
     }
     volatile_mem->checksum = calculate_checksum(volatile_mem->data, 1024);
     
     printf("Test data written to RAM:\n");
-    printf("  Magic: 0x%08x\n", volatile_mem->magic);
-    printf("  Checksum: 0x%08x\n", volatile_mem->checksum);
+    printf("  Magic value: 0x%08x\n", (unsigned int)volatile_mem->magic);
+    printf("  Data range: 1024 bytes initialized\n");
+    printf("  Checksum:   0x%08x\n", (unsigned int)volatile_mem->checksum);
+    
+    // Print first few bytes to verify data
+    printf("  Initial bytes: ");
+    for (int i = 0; i < 4; i++) {
+        printf("%02x ", (unsigned int)volatile_mem->data[i]);
+    }
+    printf("\n");
     
     // Read back and verify
     uint32_t verify_sum = calculate_checksum(volatile_mem->data, 1024);
     printf("\nVerifying RAM data:\n");
-    printf("  Original checksum: 0x%08x\n", volatile_mem->checksum);
-    printf("  Current checksum:  0x%08x\n", verify_sum);
-    printf("  Magic value:       0x%08x (should be 0xDEADBEEF)\n", volatile_mem->magic);
+    printf("  Original checksum: 0x%08x\n", (unsigned int)volatile_mem->checksum);
+    printf("  Current checksum:  0x%08x\n", (unsigned int)verify_sum);
+    printf("  Magic value:       0x%08x\n", (unsigned int)volatile_mem->magic);
+    printf("  Expected magic:    0xDEADBEEF\n");
+    
+    // Verify data contents
+    printf("  Current bytes:     ");
+    for (int i = 0; i < 4; i++) {
+        printf("%02x ", (unsigned int)volatile_mem->data[i]);
+    }
+    printf("\n  Expected bytes:    00 01 02 03\n");
     
     bool data_valid = (verify_sum == volatile_mem->checksum && 
                       volatile_mem->magic == 0xDEADBEEF);
     
-    printf("Data verification: %s\n", data_valid ? "MATCH" : "MISMATCH");
+    printf("Data verification: %s\n", data_valid ? "PASS" : "FAIL");
     
     if (!data_valid) {
         printf("Memory corruption detected - skipping disk write\n");

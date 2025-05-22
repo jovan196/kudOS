@@ -1,7 +1,11 @@
 #include "header/memory.h"
 #include "header/kprintf.h"
+#include "header/stdlib/string.h"
 #include <stddef.h>  
 #include <stdint.h> 
+
+// Kernel virtual address base (3GB mark)
+#define KERNEL_VIRTUAL_BASE 0xC0000000
 
 // Memory statistics
 static uint64_t total_memory = 0;
@@ -52,8 +56,12 @@ void memory_init(memory_map_entry_t* mmap, uint32_t mmap_entries) {
 void* memory_alloc(uint32_t size) {
     if (size == 0 || size > free_memory) return NULL;
     
-    // Calculate number of frames needed
-    uint32_t frames_needed = (size + 4095) / 4096; // Round up
+    // Add guard pages and align size
+    uint32_t aligned_size = ((size + 4095) / 4096) * 4096;
+    uint32_t total_size = aligned_size + 8192; // Guard page before and after
+    
+    // Calculate number of frames needed including guard pages
+    uint32_t frames_needed = total_size / 4096;
     
     // Make sure we have enough frames available
     if (frames_needed * 4096 > free_memory) {
@@ -89,9 +97,29 @@ void* memory_alloc(uint32_t size) {
                 used_memory += frames_needed * 4096;
                 free_memory -= frames_needed * 4096;
                 
-                // Map to kernel virtual address space - assuming kernel is loaded at 3GB mark
-                #define KERNEL_VIRTUAL_BASE 0xC0000000
-                return (void*)(KERNEL_VIRTUAL_BASE + (start_frame * 4096));
+                // Map to kernel virtual address space
+                void* base_addr = (void*)(KERNEL_VIRTUAL_BASE + (start_frame * 4096));
+                
+                // Clear all pages first
+                for (uint32_t j = 0; j < frames_needed; j++) {
+                    void* page_addr = (void*)((char*)base_addr + (j * 4096));
+                    memset(page_addr, 0, 4096);
+                }
+                
+                // Set guard pages with special pattern
+                memset(base_addr, 0xDE, 4096); // First guard page
+                memset((void*)((char*)base_addr + total_size - 4096), 0xDE, 4096); // Last guard page
+                
+                // Return address after first guard page
+                void* user_addr = (void*)((char*)base_addr + 4096);
+                
+                printf("Memory allocated: base=0x%x user=0x%x guard_end=0x%x size=%u\n",
+                       (unsigned int)base_addr,
+                       (unsigned int)user_addr,
+                       (unsigned int)((char*)base_addr + total_size),
+                       aligned_size);
+                
+                return user_addr;
             }
         } else {
             frames_found = 0;
@@ -102,8 +130,31 @@ void* memory_alloc(uint32_t size) {
 }
 
 void memory_free(void* ptr) {
+    if (!ptr) return;
+    
+    // Adjust pointer back to include guard page
+    void* base_addr = (void*)((char*)ptr - 4096);
+    
+    // Check guard pages
+    unsigned char* guard1 = (unsigned char*)base_addr;
+    unsigned char* guard2 = (unsigned char*)((char*)ptr + 4096); // Assuming minimum 3-page allocation
+    
+    bool guard1_valid = true;
+    bool guard2_valid = true;
+    
+    for (int i = 0; i < 4096; i++) {
+        if (guard1[i] != 0xDE) guard1_valid = false;
+        if (guard2[i] != 0xDE) guard2_valid = false;
+    }
+    
+    if (!guard1_valid || !guard2_valid) {
+        printf("WARNING: Guard page corruption detected at 0x%x\n", (unsigned int)ptr);
+        printf("  First guard page: %s\n", guard1_valid ? "intact" : "corrupted");
+        printf("  Last guard page:  %s\n", guard2_valid ? "intact" : "corrupted");
+    }
+    
     // Convert virtual address back to physical frame number
-    uint64_t frame = ((uint64_t)(uintptr_t)ptr - KERNEL_VIRTUAL_BASE) / 4096;
+    uint64_t frame = ((uint64_t)(uintptr_t)base_addr - KERNEL_VIRTUAL_BASE) / 4096;
     
     // Mark frame as free
     uint32_t byte_index = frame / 8;

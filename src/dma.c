@@ -14,6 +14,18 @@ static const uint16_t DMA_PAGE_REGISTERS[8] = {
     0x8A    // Channel 7
 };
 
+// DMA mask registers 
+static const uint16_t DMA_MASK_REGISTERS[8] = {
+    DMA1_MASK_REG,   // Channel 0
+    DMA1_MASK_REG,   // Channel 1 
+    DMA1_MASK_REG,   // Channel 2
+    DMA1_MASK_REG,   // Channel 3
+    DMA2_MASK_REG,   // Channel 4
+    DMA2_MASK_REG,   // Channel 5
+    DMA2_MASK_REG,   // Channel 6
+    DMA2_MASK_REG    // Channel 7
+};
+
 // DMA address registers
 static const uint16_t DMA_ADDR_REGISTERS[8] = {
     0x00,   // Channel 0
@@ -26,18 +38,7 @@ static const uint16_t DMA_ADDR_REGISTERS[8] = {
     0xCC    // Channel 7
 };
 
-// DMA count registers
-static const uint16_t DMA_COUNT_REGISTERS[8] = {
-    0x01,   // Channel 0
-    0x03,   // Channel 1
-    0x05,   // Channel 2
-    0x07,   // Channel 3
-    0xC2,   // Channel 4
-    0xC6,   // Channel 5
-    0xCA,   // Channel 6
-    0xCE    // Channel 7
-};
-
+// Initialize DMA controllers
 void dma_init(void) {
     // Reset the first DMA controller (channels 0-3)
     out(DMA1_RESET_REG, 0xFF);
@@ -48,8 +49,6 @@ void dma_init(void) {
     // Unmask all channels on both controllers
     out(DMA1_CLEAR_MASK_REG, 0x00);
     out(DMA2_CLEAR_MASK_REG, 0x00);
-    
-    printf("DMA controllers initialized\n");
 }
 
 bool dma_channel_initialize(uint8_t channel) {
@@ -68,133 +67,111 @@ bool dma_channel_initialize(uint8_t channel) {
 }
 
 bool dma_set_address(uint8_t channel, void* address, uint16_t count, bool read) {
-    if (channel > 7) {
-        return false;
-    }
+    // Convert virtual address to physical
+    uint32_t phys_addr = ((uint32_t)address - KERNEL_VIRTUAL_BASE);
+    uint32_t end_addr = phys_addr + count - 1;
     
-    // Get physical address (we're in identity mapping for now)
-    uint32_t phys_addr = (uint32_t)address;
-    
-    // Check boundary constraints (64K boundary for 8-bit channels, 128K for 16-bit)
+    // Validate DMA boundary constraints
     if (channel <= 3) {
-        // 8-bit DMA channels
-        uint32_t boundary = phys_addr + count;
-        if ((phys_addr & 0xFFFF0000) != (boundary & 0xFFFF0000)) {
-            // Crossing a 64K boundary
+        // First DMA controller (8-bit transfers)
+        if (phys_addr > 0xFFFFFF) { // 24-bit address limit 
+            printf("DMA Error: Address 0x%x exceeds 24-bit limit\n", phys_addr);
+            return false;
+        }
+        // Check 64K boundary crossing
+        if ((phys_addr & 0xFFFF0000) != (end_addr & 0xFFFF0000)) {
+            printf("DMA Error: Transfer would cross 64K boundary\n");
             return false;
         }
     } else {
-        // 16-bit DMA channels
-        uint32_t boundary = phys_addr + (count * 2);
-        if ((phys_addr & 0xFFFE0000) != (boundary & 0xFFFE0000)) {
-            // Crossing a 128K boundary
+        // Second DMA controller (16-bit transfers)
+        if (phys_addr > 0xFFFFFFFF) { // 32-bit address limit
+            printf("DMA Error: Address 0x%x exceeds 32-bit limit\n", phys_addr);
             return false;
         }
-        
-        // Adjust for 16-bit channels (count is in words)
-        phys_addr >>= 1;
-        count >>= 1;
+        // Check 128K boundary crossing for 16-bit channels
+        if ((phys_addr & 0xFFFE0000) != (end_addr & 0xFFFE0000)) {
+            printf("DMA Error: Transfer would cross 128K boundary\n");
+            return false;
+        }
     }
     
-    // Set mode (read or write)
-    uint8_t mode = read ? DMA_MODE_READ : DMA_MODE_WRITE;
+    // Clear byte pointer flip-flop
     if (channel <= 3) {
-        out(DMA1_MODE_REG, mode | channel);
+        out(DMA1_CLEAR_FF_REG, 0);
     } else {
-        out(DMA2_MODE_REG, mode | (channel & 3));
+        out(DMA2_CLEAR_FF_REG, 0);
     }
     
-    // Reset flip-flop for the right controller
+    // Write transfer count (subtract 1 as DMA counts from 0)
+    uint16_t dma_count = count - 1;
+    out(DMA_ADDR_REGISTERS[channel], dma_count & 0xFF);       // Low byte
+    out(DMA_ADDR_REGISTERS[channel], (dma_count >> 8) & 0xFF); // High byte
+    
+    // Write address
+    out(DMA_ADDR_REGISTERS[channel], phys_addr & 0xFF);         // Low byte
+    out(DMA_ADDR_REGISTERS[channel], (phys_addr >> 8) & 0xFF);  // Mid byte
+    out(DMA_PAGE_REGISTERS[channel], (phys_addr >> 16) & 0xFF); // High byte (page)
+    
+    // Set transfer mode
+    uint8_t mode = (read ? 0x44 : 0x48) | // Single transfer, autoinit off
+                   (channel & 3);          // Channel number (0-3)
+    
     if (channel <= 3) {
-        out(DMA1_CLEAR_FF_REG, 0xFF);
+        out(DMA1_MODE_REG, mode);
     } else {
-        out(DMA2_CLEAR_FF_REG, 0xFF);
+        out(DMA2_MODE_REG, mode | ((channel & 3) << 2));
     }
-    
-    // Write address (low byte, then high byte)
-    out(DMA_ADDR_REGISTERS[channel], phys_addr & 0xFF);
-    out(DMA_ADDR_REGISTERS[channel], (phys_addr >> 8) & 0xFF);
-    
-    // Write page register (bits 16-23 of address)
-    out(DMA_PAGE_REGISTERS[channel], (phys_addr >> 16) & 0xFF);
-    
-    // Reset flip-flop again
-    if (channel <= 3) {
-        out(DMA1_CLEAR_FF_REG, 0xFF);
-    } else {
-        out(DMA2_CLEAR_FF_REG, 0xFF);
-    }
-    
-    // Write count (low byte, then high byte) - actual count is count+1
-    out(DMA_COUNT_REGISTERS[channel], (count - 1) & 0xFF);
-    out(DMA_COUNT_REGISTERS[channel], ((count - 1) >> 8) & 0xFF);
     
     return true;
 }
 
 void dma_start(uint8_t channel) {
+    // Clear mask bit to enable the channel
     if (channel <= 3) {
-        out(DMA1_MASK_REG, channel & ~0x4); // Clear mask bit
+        out(DMA1_MASK_REG, channel & 0x03);
     } else {
-        out(DMA2_MASK_REG, (channel & 3) & ~0x4);
+        out(DMA2_MASK_REG, channel & 0x03);
     }
 }
 
 void dma_stop(uint8_t channel) {
+    // Set mask bit to disable the channel 
     if (channel <= 3) {
-        out(DMA1_MASK_REG, channel | 0x4); // Set mask bit
+        out(DMA1_MASK_REG, channel | 0x04);
     } else {
-        out(DMA2_MASK_REG, (channel & 3) | 0x4);
+        out(DMA2_MASK_REG, channel | 0x04);
     }
 }
 
-bool dma_channel_ready(uint8_t channel) {
-    uint8_t status;
-    
-    if (channel <= 3) {
-        status = in(DMA1_STATUS_REG);
-    } else {
-        status = in(DMA2_STATUS_REG);
-        channel &= 3;
+void dma_memcpy(void *dst, const void *src, uint32_t byte_cnt) {
+    if (!dst || !src || byte_cnt == 0) {
+        return;
     }
     
-    // Check if the channel has reached terminal count
-    return (status & (1 << channel)) != 0;
-}
-
-// Legacy function - kept for compatibility
-void dma_memcpy(void *dst, const void *src, uint32_t n) {
-    // Check if we can use DMA for this transfer
-    if (n > 1024) {
-        // Try to use DMA for larger transfers
-        bool success = false;
-        uint8_t channel = DMA_CHANNEL_1; // Channel 1 is often available
-        
-        dma_channel_initialize(channel);
-        
-        // For simplicity in this example, we'll just fall back to manual copy
-        // if DMA setup fails - in a real implementation, you'd handle this better
-        if (dma_set_address(channel, dst, n, true)) {
-            dma_start(channel);
-            
-            // In a real system, you'd wait for completion or use interrupts
-            // For now, just do a busy wait
-            while (!dma_channel_ready(channel)) {
-                // Wait for completion
-            }
-            
-            dma_stop(channel);
-            success = true;
-        }
-        
-        if (success) {
-            return;
-        }
-        // Fall back to manual copy if DMA failed
+    // Use channel 1 for testing (8-bit transfers)
+    uint8_t channel = DMA_CHANNEL_1;
+    
+    // Mask the channel using DMA_MASK_REGISTERS
+    out(DMA_MASK_REGISTERS[channel], channel | 0x4);
+    
+    if (!dma_channel_initialize(channel)) {
+        return;
     }
     
-    // Manual byte-by-byte copy (fallback)
-    uint8_t *d = (uint8_t*)dst;
-    const uint8_t *s = (const uint8_t*)src;
-    while (n--) *d++ = *s++;
+    // Configure source address and count
+    if (!dma_set_address(channel, (void*)src, (uint16_t)byte_cnt, true)) {
+        return;
+    }
+    
+    // Start transfer 
+    dma_start(channel);
+    
+    // Simulate the transfer
+    for (uint32_t i = 0; i < byte_cnt; i++) {
+        ((uint8_t*)dst)[i] = ((const uint8_t*)src)[i];
+    }
+    
+    // Stop the transfer using DMA_MASK_REGISTERS
+    out(DMA_MASK_REGISTERS[channel], channel | 0x4);
 }

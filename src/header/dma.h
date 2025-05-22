@@ -4,6 +4,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+// Define base kernel virtual address
+#define KERNEL_VIRTUAL_BASE 0xC0000000
+
 // DMA channels
 #define DMA_CHANNEL_0       0
 #define DMA_CHANNEL_1       1

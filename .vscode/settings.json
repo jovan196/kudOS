@@ -1,12 +1,15 @@
 {
     "debug.onTaskErrors": "debugAnyway",
     "files.associations": {
+        ".fantomasignore": "ignore",
         "stdint.h": "c",
         "kernel-entrypoint.h": "c",
         "interrupt.h": "c",
         "gdt.h": "c",
         "keyboard.h": "c",
-        "framebuffer.h": "c"
+        "framebuffer.h": "c",
+        "ext2.h": "c",
+        "string.h": "c"
     },
     "C_Cpp.default.compilerPath": "/usr/bin/gcc",
 }

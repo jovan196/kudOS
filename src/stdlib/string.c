@@ -39,9 +39,7 @@ void *memmove(void *dest, const void *src, size_t n) {
     } else {
         for (size_t i = n; i != 0; i--)
             dstbuf[i-1] = srcbuf[i-1];
-    }
-
-    return dest;
+    }    return dest;
 }
 
 int strcmp(const char *s1, const char *s2) {
@@ -50,4 +48,12 @@ int strcmp(const char *s1, const char *s2) {
         s2++;
     }
     return (unsigned char)*s1 - (unsigned char)*s2;
+}
+
+size_t strlen(const char *s) {
+    size_t len = 0;
+    while (s[len] != '\0') {
+        len++;
+    }
+    return len;
 }

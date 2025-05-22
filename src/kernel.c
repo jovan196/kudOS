@@ -9,12 +9,345 @@
 #include "header/kprintf.h"
 #include "header/utility.h"
 #include "header/shell.h"
+#include "header/dma.h"
+#include "header/pci_hotplug.h"
+#include "header/forensic.h"
+#include "header/memory.h"
+#include "header/fs_cache.h"
+#include "header/stdlib/string.h"
 
 extern void keyboard_isr_asm(void); 
 extern struct GDTR _gdt_gdtr;
 
-// Flag to track if we're in logo display mode
+// Flag to track if in logo display mode
 int logo_display_active = 1;
+
+// Memory map entry for testing
+static memory_map_entry_t memory_map[] = {
+    {0x00000000, 0x0009FC00, MEMORY_TYPE_USABLE, 0},           // Lower memory
+    {0x00100000, 0x07EFF000, MEMORY_TYPE_USABLE, 0},           // Upper memory
+    {0x07F00000, 0x00080000, MEMORY_TYPE_RESERVED, 0},         // ACPI region
+    {0xFEE00000, 0x00001000, MEMORY_TYPE_RESERVED, 0},         // APIC region
+    {0xFFFC0000, 0x00040000, MEMORY_TYPE_RESERVED, 0}          // BIOS region
+};
+
+void initialize_hardware_components(void) {
+    // Clear screen again after logo
+    clear_display();
+    
+    printf("OS-2025-kudos: Initializing hardware components\n");
+    printf("================================================\n");
+    
+    // Initialize memory management
+    printf("\nInitializing memory management...\n");
+    memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
+    
+    // Initialize DMA
+    printf("\nInitializing DMA controllers...\n");
+    dma_init();
+    
+    // Initialize PCI hotplug
+    printf("\nInitializing PCI subsystem...\n");
+    pci_hotplug_init();
+    pci_hotplug_poll();  // Initial verbose scan, will set _initial_scan_done
+    
+    // Initialize filesystem cache
+    printf("\nInitializing filesystem cache...\n");
+    fs_cache_init();
+    
+    // Run a forensic self-test
+    printf("\nInitializing forensic subsystem...\n");
+    uint8_t test_data[] = "OS-2025-kudos forensic self-test";
+    uint32_t crc_result = 0;
+    forensic_crc32(test_data, sizeof(test_data) - 1, &crc_result);
+    printf("Forensic self-test CRC32: 0x%08x\n", crc_result);
+    
+    printf("\nHardware initialization complete!\n");
+    printf("================================================\n");
+}
+
+// Demo functions for testing our components
+
+/**
+ * Demonstrates the interaction between volatile (RAM) and non-volatile (disk) memory
+ */
+void demo_memory_volatility(void) {
+    printf("\n==== Memory Management Demo ====\n");
+    
+    // Allocate some volatile memory
+    void* volatile_mem = memory_alloc(4096);
+    if (!volatile_mem) {
+        printf("Failed to allocate volatile memory!\n");
+        return;
+    }
+    
+    printf("Allocated 4KB volatile memory at: 0x%08x\n", (uint32_t)volatile_mem);
+    
+    // Write a pattern to the volatile memory
+    uint8_t* mem_ptr = (uint8_t*)volatile_mem;
+    for (int i = 0; i < 4096; i++) {
+        mem_ptr[i] = (i % 256);
+    }
+    
+    printf("Memory pattern written\n");
+    
+    // Calculate a checksum to verify data later
+    uint32_t volatile_crc;
+    forensic_crc32(volatile_mem, 4096, &volatile_crc);
+    printf("Volatile memory checksum: 0x%08x\n", volatile_crc);
+    
+    // Persistently store the data (non-volatile storage)
+    printf("Saving to non-volatile storage... ");
+    uint32_t storage_lba = 100; // Use a reserved area for demo
+    forensic_dump_memory(volatile_mem, 4096, storage_lba);
+    printf("Done!\n");
+    
+    // Corrupt the volatile memory to show volatility
+    printf("Corrupting volatile memory... ");
+    for (int i = 0; i < 4096; i++) {
+        mem_ptr[i] = 0xAA;
+    }
+    
+    uint32_t corrupted_crc;
+    forensic_crc32(volatile_mem, 4096, &corrupted_crc);
+    printf("Done! New checksum: 0x%08x\n", corrupted_crc);
+    
+    // Restore from non-volatile storage
+    printf("Restoring from non-volatile storage... ");
+    
+    // Read back the data using the filesystem cache (which handles disk I/O)
+    struct BlockBuffer buffer;
+    for (int i = 0; i < 8; i++) { // Read 8 blocks (4KB)
+        fs_cache_read(storage_lba + i, &buffer);
+        memcpy(mem_ptr + (i * BLOCK_SIZE), buffer.buf, BLOCK_SIZE);
+    }
+    
+    // Verify the restored data
+    uint32_t restored_crc;
+    forensic_crc32(volatile_mem, 4096, &restored_crc);
+    printf("Done! Restored checksum: 0x%08x\n", restored_crc);
+    
+    if (restored_crc == volatile_crc) {
+        printf("Data successfully preserved in non-volatile storage and restored!\n");
+    } else {
+        printf("Data restoration failed - checksums don't match!\n");
+    }
+    
+    // Free the memory
+    memory_free(volatile_mem);
+    printf("Volatile memory released\n");
+    
+    printf("==== Memory Demo Complete ====\n");
+}
+
+/**
+ * Simple demo of DMA operations
+ */
+void demo_dma(void) {
+    printf("\n==== DMA Demo ====\n");
+    
+    // Allocate source and destination buffers
+    void* src = memory_alloc(1024);
+    void* dst = memory_alloc(1024);
+    
+    if (!src || !dst) {
+        printf("Failed to allocate memory for DMA demo\n");
+        if (src) memory_free(src);
+        if (dst) memory_free(dst);
+        return;
+    }
+    
+    // Set up source buffer with pattern
+    uint8_t* src_ptr = (uint8_t*)src;
+    for (int i = 0; i < 1024; i++) {
+        src_ptr[i] = i % 256;
+    }
+    
+    // Zero destination buffer
+    uint8_t* dst_ptr = (uint8_t*)dst;
+    for (int i = 0; i < 1024; i++) {
+        dst_ptr[i] = 0;
+    }
+    
+    printf("Source buffer initialized with pattern\n");
+    printf("Using DMA to copy 1024 bytes... ");
+    
+    // Use our DMA function to copy
+    dma_memcpy(dst, src, 1024);
+    
+    printf("Done!\n");
+    
+    // Verify the copy worked correctly
+    bool success = true;
+    for (int i = 0; i < 1024; i++) {
+        if (dst_ptr[i] != src_ptr[i]) {
+            success = false;
+            printf("Mismatch at offset %d: expected %02x, got %02x\n", 
+                   i, src_ptr[i], dst_ptr[i]);
+            break;
+        }
+    }
+    
+    if (success) {
+        printf("DMA transfer successful - all data copied correctly!\n");
+    } else {
+        printf("DMA transfer failed - data mismatch\n");
+    }
+    
+    // Free memory
+    memory_free(src);
+    memory_free(dst);
+    printf("==== DMA Demo Complete ====\n");
+}
+
+/**
+ * Demo of PCI hotplug and device recognition
+ */
+void demo_pci_hotplug(void) {
+    printf("\n==== PCI Hotplug & Device Recognition Demo ====\n");
+    
+    // Just display current devices without rescanning
+    printf("Currently detected PCI devices:\n");
+    for (int i = 0; i < _device_count; i++) {
+        print_pci_device(&_devices[i]);
+    }
+    
+    // Display detailed info for first few devices
+    printf("\nDetailed information for first few devices:\n");
+    int detailed_count = 0;
+    for (int i = 0; i < _device_count && detailed_count < 4; i++) {
+        pci_device_info_t* info = &_devices[i];
+        
+        printf("Device %d:\n", detailed_count++);
+        printf("  Class:    %s\n", pci_get_device_class_string(info->class_code));
+        printf("  Vendor:   0x%04x\n", info->vendor_id);
+        printf("  Device:   0x%04x\n", info->device_id);
+        printf("  Revision: 0x%02x\n", info->revision);
+        printf("  IRQ Line: %d\n", info->interrupt_line);
+        
+        // Display BAR information
+        for (int j = 0; j < 6; j++) {
+            if (info->bar[j] != 0) {
+                bool is_io = info->bar[j] & 1;
+                uint32_t addr = info->bar[j] & (is_io ? ~3 : ~15);
+                printf("  BAR%d:    0x%08x (%s)\n", j, addr, is_io ? "I/O" : "Memory");
+            }
+        }
+        printf("\n");
+    }
+    
+    printf("==== PCI Demo Complete ====\n");
+}
+
+/**
+ * Demo of digital forensic capabilities
+ */
+void demo_forensics(void) {
+    printf("\n==== Digital Forensics Demo ====\n");
+    
+    // Create some test data with recognizable patterns
+    const int buffer_size = 4096;
+    void* test_data = memory_alloc(buffer_size);
+    if (!test_data) {
+        printf("Failed to allocate memory for forensics demo\n");
+        return;
+    }
+    
+    // Fill with pattern
+    uint8_t* data_ptr = (uint8_t*)test_data;
+    for (int i = 0; i < buffer_size; i++) {
+        data_ptr[i] = i % 256;
+    }
+    
+    // Embed a "secret" signature
+    const char* signature = "KUDOS_SECRET_DATA_2025";
+    memcpy(data_ptr + 1024, signature, strlen(signature));
+    
+    printf("Created test data with embedded signature\n");
+    
+    // 1. Dump the memory to disk (simulating memory acquisition)
+    uint32_t forensic_lba = 200;
+    printf("Performing forensic memory dump... ");
+    forensic_dump_memory_ex(test_data, buffer_size, forensic_lba, 
+                         "Forensic investigation demo");
+    printf("Done!\n");
+    
+    // 2. Calculate various hashes (for integrity verification)
+    uint32_t crc32_result;
+    uint8_t md5_result[16];
+    uint8_t sha256_result[32];
+    
+    forensic_crc32(test_data, buffer_size, &crc32_result);
+    forensic_md5(test_data, buffer_size, md5_result);
+    forensic_sha256(test_data, buffer_size, sha256_result);
+    
+    printf("Forensic hashes calculated:\n");
+    printf("  CRC32:   0x%08x\n", crc32_result);
+    printf("  MD5:     ");
+    for (int i = 0; i < 4; i++) {
+        printf("%02x", md5_result[i]);
+    }
+    printf("...\n");
+    printf("  SHA-256: ");
+    for (int i = 0; i < 4; i++) {
+        printf("%02x", sha256_result[i]);
+    }
+    printf("...\n");
+    
+    // 3. Search for signatures in the dumped data
+    printf("Searching for data signature... ");
+    uint32_t found_lba;
+    uint8_t sig_bytes[20];
+    memcpy(sig_bytes, signature, strlen(signature));
+    int result = forensic_scan_for_signature(forensic_lba, 8, 
+                                         sig_bytes, strlen(signature),
+                                         &found_lba);
+    
+    if (result >= 0) {
+        printf("Found at LBA %u, offset %d\n", found_lba, result);
+    } else {
+        printf("Not found\n");
+    }
+    
+    // 4. Encrypt the forensic data
+    printf("Encrypting forensic data... ");
+    uint8_t key[] = "KUDOS-ENCRYPTION-KEY-2025";
+    forensic_encrypt_disk_region(forensic_lba, 8, key, sizeof(key) - 1);
+    printf("Done!\n");
+    
+    // Verify that the signature is no longer readable
+    printf("Searching for signature in encrypted data... ");
+    result = forensic_scan_for_signature(forensic_lba, 8, 
+                                     sig_bytes, strlen(signature),
+                                     &found_lba);
+    
+    if (result >= 0) {
+        printf("Still found at LBA %u, offset %d (unexpected!)\n", found_lba, result);
+    } else {
+        printf("Not found (as expected - data is encrypted)\n");
+    }
+    
+    // 5. Decrypt the forensic data
+    printf("Decrypting forensic data... ");
+    forensic_decrypt_disk_region(forensic_lba, 8, key, sizeof(key) - 1);
+    printf("Done!\n");
+    
+    // Verify that the signature is readable again
+    printf("Searching for signature in decrypted data... ");
+    result = forensic_scan_for_signature(forensic_lba, 8, 
+                                     sig_bytes, strlen(signature),
+                                     &found_lba);
+    
+    if (result >= 0) {
+        printf("Found at LBA %u, offset %d (success!)\n", found_lba, result);
+    } else {
+        printf("Not found (unexpected - decryption failed)\n");
+    }
+    
+    // Clean up
+    memory_free(test_data);
+    printf("==== Forensics Demo Complete ====\n");
+}
 
 void kernel_setup_register_test(void) {
     uint32_t a;
@@ -32,7 +365,7 @@ void kernel_setup_gdt_test(void) {
 void kernel_setup(void) {
     clear_display();
     
-    // Cleaner kudOS ASCII logo with proper lowercase 'd'
+    // kudOS ASCII 
     printf("                                      ,----..               \n");
     printf("      ,-.                            /   /   \\   .--.--.    \n");
     printf("  ,--/ /|                    ,---,  /   .     : /  /    '.  \n");
@@ -47,8 +380,7 @@ void kernel_setup(void) {
     printf(";  |,'    :  ,      .-./   :    :|   \\   \\ .'    `--'---'   \n");
     printf("'--'       `--`----'    \\   \\  /      `---`                 \n");
     printf("                         `----'                             \n");
-    
-    printf("\nOS-2025 Edition\n");
+
     printf("\nPress any key to start\n");
     
     // Initialize interrupt handling
@@ -63,21 +395,19 @@ void kernel_setup(void) {
         // Wait for keyboard interrupt to change logo_display_active
     }
     
-    // No need for cursor positioning and text display here anymore
-    // It's now handled in the keyboard ISR
+    // Initialize enhanced hardware components
+    initialize_hardware_components();
+
+    // Main OS command loop
+    printf("\nOS-2025-kudos> Running component demos\n");
     
-    // load_gdt(&_gdt_gdtr);
-    // pic_remap();
-    // activate_keyboard_interrupt();
-    // initialize_idt();
-    // framebuffer_clear();
-    // framebuffer_set_cursor(0, 0);
+    // Shell initialization
+    
+    printf("\nOS-2025-kudos starting shell...\n");
 
-    // struct BlockBuffer b;
-    // for (int i = 0; i < 512; i++) b.buf[i] = i % 16;
-    // write_blocks(&b, 17, 1);
-
-    // Start user mode shell after initial setup
+    // Initialize polling counter for PCI hotplug detection
+    printf("\nEntering shell with background PCI monitoring\n");
+    printf("===========================================\n");
     shell_main();
 }
 

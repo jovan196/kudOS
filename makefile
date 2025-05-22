@@ -36,7 +36,9 @@ OBJ = \
 	$(OUTPUT_FOLDER)/fs_cache.o \
 	$(OUTPUT_FOLDER)/dma.o \
 	$(OUTPUT_FOLDER)/pci_hotplug.o \
-	$(OUTPUT_FOLDER)/forensic.o
+	$(OUTPUT_FOLDER)/forensic.o \
+	$(OUTPUT_FOLDER)/memory.o \
+	$(OUTPUT_FOLDER)/memory_test.o
 
 # Pattern rules
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c

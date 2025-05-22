@@ -63,4 +63,13 @@ void *memmove(void *dest, const void *src, size_t n);
 */
 int strcmp(const char *s1, const char *s2);
 
+/**
+ * C standard strlen, returns the length of a string (excluding null terminator)
+ * 
+ * @param s Pointer to the null-terminated string to be measured
+ * 
+ * @return Number of bytes in the string pointed to by s
+*/
+size_t strlen(const char *s);
+
 #endif

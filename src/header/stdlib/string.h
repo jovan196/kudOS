@@ -52,4 +52,15 @@ int memcmp(const void *s1, const void *s2, size_t n);
 */
 void *memmove(void *dest, const void *src, size_t n);
 
+/**
+ * Compare two strings
+ * 
+ * @param s1 Pointer to the first string
+ * @param s2 Pointer to the second string
+ * 
+ * @return Integer less than, equal to, or greater than zero if s1 is found,
+ *         respectively, to be less than, to match, or be greater than s2
+*/
+int strcmp(const char *s1, const char *s2);
+
 #endif

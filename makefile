@@ -28,6 +28,7 @@ OBJ = \
 	$(OUTPUT_FOLDER)/interrupt.o \
 	$(OUTPUT_FOLDER)/keyboard.o \
 	$(OUTPUT_FOLDER)/utility.o \
+	$(OUTPUT_FOLDER)/shell.o \
 	$(OUTPUT_FOLDER)/kprintf.o \
 	$(OUTPUT_FOLDER)/gdt.o \
 	$(OUTPUT_FOLDER)/string.o \

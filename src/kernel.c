@@ -8,6 +8,7 @@
 #include "header/keyboard.h"
 #include "header/kprintf.h"
 #include "header/utility.h"
+#include "header/shell.h"
 
 extern void keyboard_isr_asm(void); 
 extern struct GDTR _gdt_gdtr;
@@ -76,6 +77,7 @@ void kernel_setup(void) {
     // for (int i = 0; i < 512; i++) b.buf[i] = i % 16;
     // write_blocks(&b, 17, 1);
 
-    while (true);
+    // Start user mode shell after initial setup
+    shell_main();
 }
 

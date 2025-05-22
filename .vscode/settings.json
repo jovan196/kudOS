@@ -8,4 +8,5 @@
         "keyboard.h": "c",
         "framebuffer.h": "c"
     },
+    "C_Cpp.default.compilerPath": "/usr/bin/gcc",
 }

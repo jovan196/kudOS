@@ -44,6 +44,22 @@ static const char keyboard_shift_map[128] = {
 // External reference to the logo display state
 extern int logo_display_active;
 
+// Add global keyboard driver state
+struct KeyboardDriverState keyboard_state = { .keyboard_input_on = false, .keyboard_buffer = 0 };
+
+// Function to activate and deactivate keyboard input buffering
+void keyboard_state_activate(void) {
+    keyboard_state.keyboard_input_on = true;
+}
+
+void keyboard_state_deactivate(void) {
+    keyboard_state.keyboard_input_on = false;
+}
+
+void get_keyboard_buffer(char *buf) {
+    *buf = keyboard_state.keyboard_buffer;
+}
+
 char keyboard_read_char(void) {
     uint8_t scancode = in(KEYBOARD_DATA_PORT);
     
@@ -97,10 +113,15 @@ void keyboard_isr(void) {
         if (c != 0) {  // Any valid keypress
             logo_display_active = 0;
             clear_display();
-            printf("Ketikkan sesuatu (SHIFT dan CAPS LOCK disupport): ");
+        }
+    } else if (keyboard_state.keyboard_input_on) {
+        // Buffering input for shell
+        if (c != 0) {
+            keyboard_state.keyboard_buffer = c;
+            keyboard_state.keyboard_input_on = false;
         }
     } else {
-        // Normal keyboard handling (when not in logo mode)
+        // Normal keyboard handling (when not in logo mode and not buffering)
         if (c != 0) {
             if (c == '\b') {
                 handle_backspace();

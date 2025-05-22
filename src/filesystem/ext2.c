@@ -1,8 +1,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include "header/stdlib/string.h"
-#include "header/filesystem/ext2.h"
+#include "../header/stdlib/string.h"
+#include "../header/filesystem/ext2.h"
 
 // Signature filesystem
 const uint8_t fs_signature[BLOCK_SIZE] = {

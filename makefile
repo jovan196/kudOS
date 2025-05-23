@@ -89,7 +89,7 @@ all: disk build
 
 # Run under QEMU
 run: all
-	@qemu-system-i386 -nographic -s -S \
+	@qemu-system-i386 -s \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
 

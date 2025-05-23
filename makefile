@@ -38,7 +38,8 @@ OBJ = \
 	$(OUTPUT_FOLDER)/pci_hotplug.o \
 	$(OUTPUT_FOLDER)/forensic.o \
 	$(OUTPUT_FOLDER)/memory.o \
-	$(OUTPUT_FOLDER)/memory_test.o
+	$(OUTPUT_FOLDER)/memory_test.o \
+	$(OUTPUT_FOLDER)/ext2.o \
 
 # Pattern rules
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c
@@ -56,6 +57,10 @@ $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/stdlib/%.c
 $(OUTPUT_FOLDER)/kernel_entry.o: $(SOURCE_FOLDER)/kernel-entrypoint.s
 	@mkdir -p $(OUTPUT_FOLDER)
 	@$(ASM) $(AFLAGS) $< -o $@
+
+$(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/filesystem/%.c
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(CC) $(CFLAGS) -c $< -o $@
 
 # Build kernel
 kernel: $(OBJ)

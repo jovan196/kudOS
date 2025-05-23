@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "header/port.h"
 #include "header/kprintf.h"
+#include "header/stdlib/string.h"
 
 #define VGA_ADDRESS 0xB8000
 #define VGA_WIDTH 80
@@ -24,7 +25,6 @@ static uint8_t default_color = 0x07; // light grey on black
 static uint16_t scroll_buffer[SCROLLBACK_LINES][VGA_WIDTH];
 static int scroll_start = 0;    // oldest line index
 static int scroll_count = 0;    // number of buffered lines
-static int view_offset = 0;     // lines above bottom in view
 
 // Ensure TRUE/FALSE are defined
 #ifndef TRUE
@@ -38,11 +38,10 @@ static int view_offset = 0;     // lines above bottom in view
 #define BLANK_CHAR_ATTRIBUTE 0x07 // Example: White on Black
 
 // Variables for scrolling state
-static int is_scrolling = FALSE;
+int is_scrolling = FALSE;
+int view_offset = 0;     // lines above bottom in view
 static int saved_cursor_row;
 static int saved_cursor_col;
-
-#define BLANK_ATTRIBUTE 0x07 // Standard white on black for blank areas
 
 // Function to update hardware cursor position
 static void update_hardware_cursor(void) {
@@ -58,68 +57,120 @@ static void update_hardware_cursor(void) {
     outb(VGA_DATA_REGISTER, position & 0xFF);
 }
 
+// Check if screen is in scrollback mode
+int is_in_scrollback_mode(void) {
+    return is_scrolling || view_offset > 0;
+}
+
 // Refresh visible screen from scroll buffer or live screen if no scrollback
-static void refresh_screen(void) {
+void refresh_screen(void) {
+    if (view_offset == 0) {
+        // Show live screen - just update cursor
+        update_hardware_cursor();
+        return;
+    }
+    
+    // Show scrollback content
     for (int r = 0; r < VGA_HEIGHT; r++) {
-        int conceptual_idx = scroll_count - view_offset - VGA_HEIGHT + r;
+        // Calculate which line from scroll buffer to show
+        // We want to display lines from (scroll_count-view_offset) through
+        // (scroll_count-view_offset+VGA_HEIGHT-1)
+        int buffer_line_index = scroll_count - view_offset - VGA_HEIGHT + r;
+        
         for (int c = 0; c < VGA_WIDTH; c++) {
-            int pos = r * VGA_WIDTH + c;
-            if (conceptual_idx < 0 || conceptual_idx >= scroll_count) {
-                // blank cell
-                vga_buffer[pos] = (BLANK_ATTRIBUTE << 8) | ' ';
+            int screen_pos = r * VGA_WIDTH + c;
+            
+            if (buffer_line_index < 0) {
+                // Lines before buffer starts - show blank
+                vga_buffer[screen_pos] = (BLANK_CHAR_ATTRIBUTE << 8) | ' ';
             } else {
-                int actual_buffer_idx = (scroll_start + conceptual_idx) % SCROLLBACK_LINES;
-                // copy saved cell (char+attr)
-                vga_buffer[pos] = scroll_buffer[actual_buffer_idx][c];
+                // Get actual index in circular buffer
+                int actual_buffer_idx = (scroll_start + buffer_line_index) % SCROLLBACK_LINES;
+                vga_buffer[screen_pos] = scroll_buffer[actual_buffer_idx][c];
             }
         }
     }
+    
+    // Add scrollback status bar at the bottom
+    int status_color = 0x1F; // White on blue background
+    char status_text[VGA_WIDTH];
+    
+    // Create status line with position information and help text
+    int percentage = (scroll_count > 0) ? ((view_offset * 100) / scroll_count) : 0;
+    int length = snprintf(status_text, VGA_WIDTH, 
+        " SCROLLBACK: Line %d of %d (%d%%) | UP/DOWN: Scroll | PgUP/PgDN: Fast Scroll | ESC: Exit ", 
+        view_offset, scroll_count, percentage);
+    
+    // Center status text if shorter than screen width
+    int start_col = 0;
+    if (length < VGA_WIDTH) {
+        start_col = (VGA_WIDTH - length) / 2;
+    }
+    
+    // Fill status bar
+    for (int c = 0; c < VGA_WIDTH; c++) {
+        char ch = ' ';
+        if (c >= start_col && c < start_col + length) {
+            ch = status_text[c - start_col];
+        }
+        vga_buffer[(VGA_HEIGHT - 1) * VGA_WIDTH + c] = (status_color << 8) | ch;
+    }
+    
     update_hardware_cursor();
 }
 
 void scroll_up(void) {
-    // Save cursor position on first scroll action if not already scrolling
-    // and if there's something to scroll (scroll_count > 0)
+    // If we're not already scrolling and there's content to scroll
     if (!is_scrolling && scroll_count > 0) {
+        // Save cursor position when first entering scroll mode
         saved_cursor_row = cursor_row;
         saved_cursor_col = cursor_col;
         is_scrolling = TRUE;
+        
+        // We don't need to add the current screen to scrollback buffer
+        // The screen content is already reflected in the scroll buffer
+        // Adding it again causes the "bounce" effect
     }
 
-    // Condition from user summary: allows scrolling up if view_offset can be incremented
-    // This allows view_offset to reach scroll_count - 2.
-    // e.g. if scroll_count = 2, view_offset can become 1.
-    // e.g. if scroll_count = 1, view_offset cannot increment from 0.
-    if (view_offset < scroll_count - 1) {
+    // Only allow scrolling if there's content to view
+    if (view_offset < scroll_count) {
         view_offset++;
         refresh_screen();
     }
-    // else: optionally indicate top of buffer reached (e.g., beep)
+    // else: we're at the top of scrollback buffer
 }
 
 void scroll_down(void) {
-    if (!is_scrolling) { // Not in scroll mode, nothing to do
+    if (!is_scrolling) {
+        // Not in scroll mode, nothing to do
         return;
     }
 
     if (view_offset > 0) {
         view_offset--;
-        refresh_screen();
-        if (view_offset == 0) { // Reached live view
+        
+        // Special handling when returning to live view
+        if (view_offset == 0) {
             is_scrolling = FALSE;
-            // update_hardware_cursor() will now use live cursor_row/col
-            // The cursor should be restored to where it was (end of current input line)
-            // which is handled by update_hardware_cursor when is_scrolling is FALSE.
+            // Restore the live screen view immediately
+            cursor_row = saved_cursor_row;
+            cursor_col = saved_cursor_col;
         }
+        
+        // Update display
+        refresh_screen();
     }
-    // else: optionally indicate bottom of buffer reached (e.g., beep)
+    // else: we're already at the bottom of scrollback
 }
 
 // Make kputchar exported (remove static)
 void kputchar(char c) {
-    if (view_offset != 0) {
-        view_offset = 0; // reset view on new output
+    // If we were in scrollback mode, return to live view
+    if (is_scrolling || view_offset != 0) {
+        is_scrolling = FALSE;
+        view_offset = 0;
     }
+    
     if (c == '\n') {
         cursor_col = 0;
         cursor_row++;
@@ -132,8 +183,9 @@ void kputchar(char c) {
             cursor_row++;
         }
     }
+    
     if (cursor_row >= VGA_HEIGHT) {
-        // capture top line
+        // Capture top line before it scrolls off
         int buf_idx;
         if (scroll_count < SCROLLBACK_LINES) {
             buf_idx = (scroll_start + scroll_count) % SCROLLBACK_LINES;
@@ -142,22 +194,26 @@ void kputchar(char c) {
             buf_idx = scroll_start;
             scroll_start = (scroll_start + 1) % SCROLLBACK_LINES;
         }
-        // copy disappearing line
+        
+        // Copy disappearing line
         for (int c = 0; c < VGA_WIDTH; c++) {
             scroll_buffer[buf_idx][c] = vga_buffer[c];
         }
-        // scroll screen up by one line
+        
+        // Scroll screen up by one line
         for (int r = 1; r < VGA_HEIGHT; r++) {
             for (int c = 0; c < VGA_WIDTH; c++) {
                 vga_buffer[(r-1)*VGA_WIDTH + c] = vga_buffer[r*VGA_WIDTH + c];
             }
         }
-        // clear last line
+        
+        // Clear last line
         for (int c = 0; c < VGA_WIDTH; c++) {
-            vga_buffer[(VGA_HEIGHT-1)*VGA_WIDTH + c] = (default_color<<8)|' ';
+            vga_buffer[(VGA_HEIGHT-1)*VGA_WIDTH + c] = (default_color << 8) | ' ';
         }
         cursor_row = VGA_HEIGHT - 1;
     }
+    
     // After writing, update hardware cursor
     update_hardware_cursor();
 }

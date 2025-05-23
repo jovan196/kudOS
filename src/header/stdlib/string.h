@@ -72,4 +72,16 @@ int strcmp(const char *s1, const char *s2);
 */
 size_t strlen(const char *s);
 
+/**
+ * Write formatted output to sized buffer
+ *
+ * @param str Pointer to a buffer where the resulting string is stored
+ * @param size Maximum number of bytes to be used in the buffer
+ * @param format String that contains format specifiers
+ * @param ... Arguments to be formatted
+ *
+ * @return The number of characters that would have been written if size had been sufficiently large
+ */
+int snprintf(char *str, size_t size, const char *format, ...);
+
 #endif

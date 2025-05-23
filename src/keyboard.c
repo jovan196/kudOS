@@ -4,6 +4,9 @@
 #include "header/interrupt.h"
 #include "header/kprintf.h"  // for scroll_up, scroll_down
 
+extern int view_offset;
+extern int is_scrolling;
+
 #define KEYBOARD_DATA_PORT 0x60
 
 // Modifier key scancodes
@@ -21,8 +24,11 @@ static int caps_lock_on = 0;
 static uint8_t last_scancode = 0;
 
 // Arrow key scancodes
-#define SCANCODE_ARROW_UP   0x48
-#define SCANCODE_ARROW_DOWN 0x50
+#define SCANCODE_ARROW_UP    0x48
+#define SCANCODE_ARROW_DOWN  0x50
+#define SCANCODE_PAGE_UP     0x49
+#define SCANCODE_PAGE_DOWN   0x51
+#define SCANCODE_ESC         0x01
 
 // Regular keymap (no shift)
 static const char keyboard_scancode_1_to_ascii_map[128] = {
@@ -143,6 +149,16 @@ void keyboard_isr(void) {
     }
     bool extended = ext_scancode;
     ext_scancode = false;
+    
+    // Check for ESC key to exit scrollback mode
+    if (sc == SCANCODE_ESC && is_in_scrollback_mode()) {
+        // Exit scrollback mode immediately
+        view_offset = 0;
+        is_scrolling = 0;
+        refresh_screen();
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
 
     // Arrow key navigation when not in logo mode
     if (extended && !logo_display_active) {
@@ -152,6 +168,20 @@ void keyboard_isr(void) {
             return;
         } else if (sc == SCANCODE_ARROW_DOWN) {
             scroll_down();
+            pic_ack(IRQ_KEYBOARD);
+            return;
+        } else if (sc == SCANCODE_PAGE_UP) {
+            // Page Up - scroll up 10 lines at once
+            for (int i = 0; i < 10; i++) {
+                scroll_up();
+            }
+            pic_ack(IRQ_KEYBOARD);
+            return;
+        } else if (sc == SCANCODE_PAGE_DOWN) {
+            // Page Down - scroll down 10 lines at once
+            for (int i = 0; i < 10; i++) {
+                scroll_down();
+            }
             pic_ack(IRQ_KEYBOARD);
             return;
         }

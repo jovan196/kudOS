@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stddef.h>
+#include <stdarg.h>
 #include "header/stdlib/string.h"
 
 void* memset(void *s, int c, size_t n) {
@@ -56,4 +57,92 @@ size_t strlen(const char *s) {
         len++;
     }
     return len;
+}
+
+// Format and write a string to the given buffer with size constraint
+int snprintf(char *str, size_t size, const char *format, ...) {
+    va_list args;
+    va_start(args, format);
+    
+    if (size == 0) {
+        va_end(args);
+        return 0;
+    }
+    
+    // Reserve space for null terminator
+    size_t remaining = size - 1;
+    size_t written = 0;
+    char *dest = str;
+    
+    // Process format string character by character
+    for (const char *p = format; *p && remaining > 0; p++) {
+        if (*p == '%') {
+            p++;
+            if (*p == 'd') {
+                // Integer formatting
+                int num = va_arg(args, int);
+                
+                char buf[16];
+                int i = 0;
+                
+                if (num == 0) {
+                    if (remaining > 0) {
+                        *dest++ = '0';
+                        written++;
+                        remaining--;
+                    }
+                    continue;
+                }
+                
+                if (num < 0) {
+                    if (remaining > 0) {
+                        *dest++ = '-';
+                        written++;
+                        remaining--;
+                    }
+                    num = -num;
+                }
+                
+                // Convert number to string (reversed)
+                while (num > 0 && i < 15) {
+                    buf[i++] = '0' + (num % 10);
+                    num /= 10;
+                }
+                
+                // Write digits in correct order
+                while (i > 0 && remaining > 0) {
+                    *dest++ = buf[--i];
+                    written++;
+                    remaining--;
+                }
+            } else if (*p == 's') {
+                // String formatting
+                const char *s = va_arg(args, const char*);
+                
+                while (s && *s && remaining > 0) {
+                    *dest++ = *s++;
+                    written++;
+                    remaining--;
+                }
+            } else if (*p == '%') {
+                // Literal % character
+                if (remaining > 0) {
+                    *dest++ = '%';
+                    written++;
+                    remaining--;
+                }
+            }
+        } else {
+            // Regular character
+            *dest++ = *p;
+            written++;
+            remaining--;
+        }
+    }
+    
+    // Null-terminate the output string
+    *dest = '\0';
+    
+    va_end(args);
+    return written;
 }

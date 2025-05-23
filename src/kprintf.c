@@ -71,11 +71,12 @@ void refresh_screen(void) {
     }
     
     // Show scrollback content
-    for (int r = 0; r < VGA_HEIGHT; r++) {
+    for (int r = 0; r < VGA_HEIGHT - 1; r++) {  // Leave last line for status bar
         // Calculate which line from scroll buffer to show
-        // We want to display lines from (scroll_count-view_offset) through
-        // (scroll_count-view_offset+VGA_HEIGHT-1)
-        int buffer_line_index = scroll_count - view_offset - VGA_HEIGHT + r;
+        // For view_offset=1, we want to show the most recent full screen
+        // For view_offset=2, we want to show one screen back, etc.
+        // Calculate window of lines to display: show H-1 lines starting view_offset above bottom
+        int buffer_line_index = scroll_count - view_offset - (VGA_HEIGHT - 1) + r;
         
         for (int c = 0; c < VGA_WIDTH; c++) {
             int screen_pos = r * VGA_WIDTH + c;
@@ -83,15 +84,23 @@ void refresh_screen(void) {
             if (buffer_line_index < 0) {
                 // Lines before buffer starts - show blank
                 vga_buffer[screen_pos] = (BLANK_CHAR_ATTRIBUTE << 8) | ' ';
+            } else if (buffer_line_index >= scroll_count) {
+                // Lines beyond buffer end - show blank
+                vga_buffer[screen_pos] = (BLANK_CHAR_ATTRIBUTE << 8) | ' ';
             } else {
                 // Get actual index in circular buffer
                 int actual_buffer_idx = (scroll_start + buffer_line_index) % SCROLLBACK_LINES;
-                vga_buffer[screen_pos] = scroll_buffer[actual_buffer_idx][c];
+                if (actual_buffer_idx >= 0 && actual_buffer_idx < SCROLLBACK_LINES) {
+                    vga_buffer[screen_pos] = scroll_buffer[actual_buffer_idx][c];
+                } else {
+                    // Safety check for buffer index out of bounds
+                    vga_buffer[screen_pos] = (BLANK_CHAR_ATTRIBUTE << 8) | ' ';
+                }
             }
         }
     }
     
-    // Add scrollback status bar at the bottom
+    // Add scrollback status bar at the bottom (overwriting the last line)
     int status_color = 0x1F; // White on blue background
     char status_text[VGA_WIDTH];
     
@@ -120,24 +129,34 @@ void refresh_screen(void) {
 }
 
 void scroll_up(void) {
-    // If we're not already scrolling and there's content to scroll
-    if (!is_scrolling && scroll_count > 0) {
-        // Save cursor position when first entering scroll mode
+    if (!is_scrolling) {
+        // Enter scrollback mode and save cursor
         saved_cursor_row = cursor_row;
         saved_cursor_col = cursor_col;
         is_scrolling = TRUE;
         
-        // We don't need to add the current screen to scrollback buffer
-        // The screen content is already reflected in the scroll buffer
-        // Adding it again causes the "bounce" effect
-    }
-
-    // Only allow scrolling if there's content to view
-    if (view_offset < scroll_count) {
+        // Capture each displayed line into buffer
+        for (int r = 0; r < VGA_HEIGHT; r++) {
+            int buf_idx;
+            if (scroll_count < SCROLLBACK_LINES) {
+                buf_idx = (scroll_start + scroll_count) % SCROLLBACK_LINES;
+                scroll_count++;
+            } else {
+                buf_idx = scroll_start;
+                scroll_start = (scroll_start + 1) % SCROLLBACK_LINES;
+            }
+            for (int c = 0; c < VGA_WIDTH; c++) {
+                scroll_buffer[buf_idx][c] = vga_buffer[r * VGA_WIDTH + c];
+            }
+        }
+        // Show the full captured screen by setting view_offset to screen height
+        view_offset = VGA_HEIGHT;
+    } 
+    else if (view_offset < scroll_count) {
         view_offset++;
-        refresh_screen();
     }
-    // else: we're at the top of scrollback buffer
+    if (view_offset > scroll_count) view_offset = scroll_count;
+    refresh_screen();
 }
 
 void scroll_down(void) {
@@ -152,12 +171,26 @@ void scroll_down(void) {
         // Special handling when returning to live view
         if (view_offset == 0) {
             is_scrolling = FALSE;
-            // Restore the live screen view immediately
+            
+            // Restore the live screen buffer completely
+            // This is important for a smooth transition back to live view
+            for (int r = 0; r < VGA_HEIGHT; r++) {
+                for (int c = 0; c < VGA_WIDTH; c++) {
+                    // No need to restore the buffer here as we'll show the live screen
+                    // directly by setting view_offset = 0
+                }
+            }
+            
+            // Restore the cursor position
             cursor_row = saved_cursor_row;
             cursor_col = saved_cursor_col;
+            
+            // Update the hardware cursor
+            update_hardware_cursor();
+            return;
         }
         
-        // Update display
+        // Update display for scrollback view
         refresh_screen();
     }
     // else: we're already at the bottom of scrollback

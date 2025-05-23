@@ -2,7 +2,7 @@
 #include "header/portio.h"
 #include "header/framebuffer.h"
 #include "header/interrupt.h"
-#include "header/kprintf.h"
+#include "header/kprintf.h"  // for scroll_up, scroll_down
 
 #define KEYBOARD_DATA_PORT 0x60
 
@@ -16,6 +16,13 @@
 // State tracking for modifier keys
 static int shift_pressed = 0;
 static int caps_lock_on = 0;
+
+// Last raw scancode read (for special keys)
+static uint8_t last_scancode = 0;
+
+// Arrow key scancodes
+#define SCANCODE_ARROW_UP   0x48
+#define SCANCODE_ARROW_DOWN 0x50
 
 // Regular keymap (no shift)
 static const char keyboard_scancode_1_to_ascii_map[128] = {
@@ -41,6 +48,12 @@ static const char keyboard_shift_map[128] = {
     0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0
 };
 
+// Extended scancode flag
+static bool ext_flag = false;
+
+// Extended scancode prefix state
+static bool ext_scancode = false;
+
 // External reference to the logo display state
 extern int logo_display_active;
 
@@ -62,6 +75,19 @@ void get_keyboard_buffer(char *buf) {
 
 char keyboard_read_char(void) {
     uint8_t scancode = in(KEYBOARD_DATA_PORT);
+    // Handle extended prefix
+    if (scancode == 0xE0) {
+        ext_flag = true;
+        return 0;
+    }
+    last_scancode = scancode;
+    // If extended flag was set, treat this scancode as extended
+    if (ext_flag) {
+        scancode |= 0x80; // mark extended
+        last_scancode = scancode;
+        ext_flag = false;
+        return 0;
+    }
     
     // Handle modifier keys
     if (scancode == SCANCODE_LSHIFT || scancode == SCANCODE_RSHIFT) {
@@ -106,9 +132,36 @@ char keyboard_read_char(void) {
 }
 
 void keyboard_isr(void) {
+    // Read raw scancode first
+    uint8_t sc = in(KEYBOARD_DATA_PORT);
+
+    // Handle extended prefix (0xE0)
+    if (sc == 0xE0) {
+        ext_scancode = true;
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
+    bool extended = ext_scancode;
+    ext_scancode = false;
+
+    // Arrow key navigation when not in logo mode
+    if (extended && !logo_display_active) {
+        if (sc == SCANCODE_ARROW_UP) {
+            scroll_up();
+            pic_ack(IRQ_KEYBOARD);
+            return;
+        } else if (sc == SCANCODE_ARROW_DOWN) {
+            scroll_down();
+            pic_ack(IRQ_KEYBOARD);
+            return;
+        }
+    }
+
+    // Continue with normal ISR: push scancode back to mapping
+    last_scancode = sc;  // for other handlers
     char c = keyboard_read_char();
     
-    // Check if we're in logo display mode
+    // Handle logo display state
     if (logo_display_active) {
         if (c != 0) {  // Any valid keypress
             logo_display_active = 0;

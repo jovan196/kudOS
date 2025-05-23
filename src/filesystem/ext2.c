@@ -265,43 +265,47 @@ int8_t write(struct EXT2DriverRequest *request) {
     parent_node = inodes[parent_local_index % INODES_PER_TABLE];
     if ((parent_node.i_mode & EXT2_S_IFDIR) == 0) return 2;
     read_blocks(&buffer, parent_node.i_block[0], 1);
+    uint8_t *dir_ptr = buffer.buf;
     uint32_t offset = 0;
-    struct EXT2DirectoryEntry *entry = get_directory_entry(&buffer, offset);
+    size_t req_len = get_entry_record_len(request->name_len);
+    struct EXT2DirectoryEntry *entry;
+    uint16_t ideal, avail;
+    bool found_space = false;
+    // Find an entry whose rec_len can be split
     while (offset < BLOCK_SIZE) {
-        if (entry->inode == 0) break;
-        char *entry_name = get_entry_name(entry);
-        if (entry->name_len == request->name_len &&
-            memcmp(entry_name, request->name, request->name_len) == 0) {
-            if ((request->buffer_size == 0 && entry->file_type == EXT2_FT_REG_FILE) ||
-                (request->buffer_size > 0 && entry->file_type == EXT2_FT_DIR)) {
-            } else {
-                return 1; 
-            }
+        entry = get_directory_entry(dir_ptr, offset);
+        ideal = get_entry_record_len(entry->name_len);
+        avail = entry->rec_len;
+        if (avail >= ideal + req_len) {
+            found_space = true;
+            break;
         }
         offset += entry->rec_len;
-        entry = get_directory_entry(&buffer, offset);
     }
-    if (offset + get_entry_record_len(request->name_len) > BLOCK_SIZE) return -1;
+    if (!found_space) return -1;  // no space
+    // Allocate new inode
     uint32_t new_inode = allocate_node();
     if (new_inode == 0) return -1;
-    entry = get_directory_entry(&buffer, offset);
-    entry->inode = new_inode;
-    entry->name_len = request->name_len;
-    entry->rec_len = BLOCK_SIZE - offset;
-    if (request->buffer_size == 0) {
-        entry->file_type = EXT2_FT_DIR;
-    } else {
-        entry->file_type = EXT2_FT_REG_FILE;
-    }
-    char *entry_name = get_entry_name(entry);
-    memcpy(entry_name, request->name, request->name_len);
+    // Split the entry: shrink existing rec_len and set new entry in remaining space
+    uint32_t new_offset = offset + ideal;
+    struct EXT2DirectoryEntry *new_entry = get_directory_entry(dir_ptr, new_offset);
+    // Set up new entry
+    new_entry->inode = new_inode;
+    new_entry->name_len = request->name_len;
+    new_entry->file_type = request->buffer_size == 0 ? EXT2_FT_DIR : EXT2_FT_REG_FILE;
+    new_entry->rec_len = avail - ideal;
+    // Update original entry rec_len
+    entry->rec_len = ideal;
+    // Copy name
+    char *name_ptr = get_entry_name(new_entry);
+    memcpy(name_ptr, request->name, request->name_len);
+    // Write directory block back
     write_blocks(&buffer, parent_node.i_block[0], 1);
+    // Initialize new inode
     struct EXT2Inode new_node;
-    memset(&new_node, 0, sizeof(struct EXT2Inode));
+    memset(&new_node, 0, sizeof(new_node));
     if (request->buffer_size == 0) {
         init_directory_table(&new_node, new_inode, request->parent_inode);
-        struct EXT2Superblock superblock;
-        read_blocks(&superblock, 1, 1);
         read_blocks(&bgdt, 2, 1);
         bgdt.table[parent_bgd_index].bg_used_dirs_count++;
         write_blocks(&bgdt, 2, 1);

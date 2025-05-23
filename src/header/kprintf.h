@@ -14,4 +14,8 @@ void clear_display(void);
  */
 void handle_backspace(void);
 
+// Scrollback navigation
+void scroll_up(void);
+void scroll_down(void);
+
 #endif

@@ -40,6 +40,7 @@ OBJ = \
 	$(OUTPUT_FOLDER)/memory.o \
 	$(OUTPUT_FOLDER)/memory_test.o \
 	$(OUTPUT_FOLDER)/ext2.o \
+	$(OUTPUT_FOLDER)/fs_test.o \
 
 # Pattern rules
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c

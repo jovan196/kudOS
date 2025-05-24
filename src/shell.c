@@ -1,5 +1,5 @@
 #include <stdint.h>
-#include <stdbool.h>
+#include <stddef.h>
 #include "header/shell.h"
 #include "header/keyboard.h"
 #include "header/kprintf.h"
@@ -8,6 +8,24 @@
 #include "header/portio.h"
 #include "header/pci_hotplug.h"
 #include "header/memory_test.h"
+#include "header/filesystem/ext2.h"
+#include "header/fs_test.h"
+
+// ukuran buffer FS test: 16 blok (8 KiB)
+/**
+#define FS_TEST_BUF_BLOCKS 16
+static uint8_t _fs_test_buf[FS_TEST_BUF_BLOCKS * BLOCK_SIZE];
+
+// parse decimal string → uint32_t
+static uint32_t parse_uint(const char *s) {
+    uint32_t v = 0;
+    while (*s >= '0' && *s <= '9') {
+        v = v * 10 + (*s - '0');
+        s++;
+    }
+    return v;
+}
+*/
 
 // Simple in-kernel text editor; ESC to exit
 static void shell_editor(void) {
@@ -30,6 +48,7 @@ static void shell_editor(void) {
         }
     }
 }
+
 
 // PCI polling variables
 static uint32_t pci_poll_counter = 0;
@@ -96,6 +115,8 @@ void shell_main(void) {
                 printf("restart : restart sistem\n");
                 printf("pci : scan dan tampilkan perangkat PCI\n");
                 printf("memtest : test memori dan DMA\n");
+                printf("fs_test write <name> <size> : tulis file ke filesystem\n");
+                printf("fs_test read <name> : baca file dari filesystem\n");
                 printf("\nNavigasi: \n");
                 printf("↑/↓ : scroll sejarah terminal\n");
                 printf("Page Up/Down : scroll 10 baris sekaligus\n");
@@ -118,6 +139,28 @@ void shell_main(void) {
                 shell_editor();
             } else if (strcmp(buf, "memtest") == 0) {
                 run_memory_tests();
+            } else if (memcmp(buf, "fs_test ", 8) == 0) {
+                // parse "fs_test <cmd> <name> [size]"
+                char *p = buf + 8;
+                char *cmd = p;
+                // find space after cmd
+                while (*p && *p != ' ') p++;
+                if (*p == ' ') { *p = '\0'; p++; }
+                char *name = p;
+                // find space after name
+                while (*p && *p != ' ') p++;
+                uint32_t size = 0;
+                if (*p == ' ') {
+                    *p = '\0'; p++;
+                    size = parse_uint(p);
+                }
+                if (strcmp(cmd, "write") == 0 && size > 0) {
+                    fs_test_write(name, size);
+                } else if (strcmp(cmd, "read") == 0) {
+                    fs_test_read(name);
+                } else {
+                    printf("Usage: fs_test write <name> <size> | fs_test read <name>\n");
+                }
             } else if (pos > 0) {
                 printf("Perintah tidak diketahui: %s\n", buf);
                 printf("Ketik 'help' untuk menampilkan daftar perintah\n");

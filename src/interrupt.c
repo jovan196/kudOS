@@ -2,9 +2,6 @@
 #include "header/portio.h"
 #include "header/keyboard.h"
 
-void io_wait(void) {
-    out(0x80, 0);
-}
 
 void pic_ack(uint8_t irq) {
     if (irq >= 8) out(PIC2_COMMAND, PIC_ACK);

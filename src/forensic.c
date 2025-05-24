@@ -51,14 +51,14 @@ int forensic_dump_memory_ex(const void *ptr, size_t n, uint32_t lba, const char*
     // Write header
     memset(blk.buf, 0, BLOCK_SIZE);
     memcpy(blk.buf, &header, sizeof(header));
-    write_blocks(&blk, lba++, 1);
+    (void)write_blocks(&blk, lba++, 1);
     
     // Write the memory data
     while (n) {
         size_t chunk = n > BLOCK_SIZE ? BLOCK_SIZE : n;
         memset(blk.buf, 0, BLOCK_SIZE);
         memcpy(blk.buf, p, chunk);
-        write_blocks(&blk, lba++, 1);
+        (void)write_blocks(&blk, lba++, 1);
         p += chunk; n -= chunk;
     }
     
@@ -192,7 +192,7 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
     forensic_header_t header;
     
     // Read the header block
-    read_blocks(&blk, first_lba, 1);
+    (void)read_blocks(&blk, first_lba, 1);
     memcpy(&header, blk.buf, sizeof(header));
     
     // Validate the header
@@ -220,7 +220,7 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
         uint32_t lba = first_lba + 1; // Skip header block
         
         while (remaining) {
-            read_blocks(&blk, lba, 1);
+            (void)read_blocks(&blk, lba, 1);
             size_t chunk = remaining > BLOCK_SIZE ? BLOCK_SIZE : remaining;
             memcpy(p, blk.buf, chunk);
             p += chunk;
@@ -289,7 +289,7 @@ int forensic_scan_for_signature(uint32_t start_lba, uint32_t blocks,
     struct BlockBuffer blk;
     
     for (uint32_t lba = start_lba; lba < start_lba + blocks; lba++) {
-        read_blocks(&blk, lba, 1);
+        (void)read_blocks(&blk, lba, 1);
         
         // Search for signature in this block
         for (size_t i = 0; i <= BLOCK_SIZE - sig_len; i++) {
@@ -336,7 +336,7 @@ int forensic_encrypt_disk_region(uint32_t start_lba, uint32_t blocks,
     
     for (uint32_t lba = start_lba; lba < start_lba + blocks; lba++) {
         // Read block
-        read_blocks(&blk, lba, 1);
+        (void)read_blocks(&blk, lba, 1);
         
         // XOR encryption (very simple, not secure)
         for (size_t i = 0; i < BLOCK_SIZE; i++) {
@@ -344,7 +344,7 @@ int forensic_encrypt_disk_region(uint32_t start_lba, uint32_t blocks,
         }
         
         // Write encrypted block back
-        write_blocks(&blk, lba, 1);
+        (void)write_blocks(&blk, lba, 1);
     }
     
     printf("Forensic encryption: Encrypted %u blocks starting at LBA %u\n", 

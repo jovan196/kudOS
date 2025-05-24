@@ -25,7 +25,6 @@ struct InterruptFrame {
     uint32_t eip, cs, eflags, useresp, ss;
 };
 
-void io_wait(void);
 void pic_ack(uint8_t irq);
 void pic_remap(void);
 void activate_keyboard_interrupt(void);

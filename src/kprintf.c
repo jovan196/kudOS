@@ -1,8 +1,35 @@
 #include <stdarg.h>
 #include <stdint.h>
+#include <stdbool.h>
 #include "header/port.h"
 #include "header/kprintf.h"
 #include "header/stdlib/string.h"
+
+// Unsigned 64-bit division: restoring algorithm
+uint64_t __udivdi3(uint64_t numerator, uint64_t denominator) {
+    uint64_t quotient = 0;
+    uint64_t remainder = 0;
+    for (int i = 63; i >= 0; i--) {
+        remainder = (remainder << 1) | ((numerator >> i) & 1);
+        if (remainder >= denominator) {
+            remainder -= denominator;
+            quotient |= (uint64_t)1 << i;
+        }
+    }
+    return quotient;
+}
+
+// Unsigned 64-bit modulo: restoring algorithm
+uint64_t __umoddi3(uint64_t numerator, uint64_t denominator) {
+    uint64_t remainder = 0;
+    for (int i = 63; i >= 0; i--) {
+        remainder = (remainder << 1) | ((numerator >> i) & 1);
+        if (remainder >= denominator) {
+            remainder -= denominator;
+        }
+    }
+    return remainder;
+}
 
 #define VGA_ADDRESS 0xB8000
 #define VGA_WIDTH 80
@@ -251,48 +278,160 @@ void kputchar(char c) {
     update_hardware_cursor();
 }
 
-void printf(const char *format, ...) {
-   va_list args;
-   va_start(args, format);
-   for (const char *p = format; *p; p++){
-       if (*p == '%') {
-           p++;
-           if (*p == 's') {
-              char *str = va_arg(args, char*);
-              while(*str)
-                  kputchar(*str++);
-           } else if (*p == 'd') {
-             int num = va_arg(args, int);
-             char buf[16];
-             int i = 0;
-             if (num == 0) { kputchar('0'); continue; }
-             if (num < 0) { kputchar('-'); num = -num; }
-             while(num > 0 && i < 15) {
-                buf[i++] = '0' + (num % 10);
-                num /= 10;
-             }
-             for (int j = i - 1; j >= 0; j--)
-                kputchar(buf[j]);
-           } else if (*p == 'x') {
-             int num = va_arg(args, int);
-             char hex[9];
-             hex[8] = '\0';
-             for (int i = 7; i >= 0; i--) {
-                int v = num & 0xF;
-                hex[i] = (v < 10) ? ('0' + v) : ('a' + v - 10);
-                num >>= 4;
-             }
-             for (int i = 0; hex[i] != '\0'; i++)
-                 kputchar(hex[i]);
-           } else {
-              kputchar('%');
-              kputchar(*p);
-           }
-       } else {
-         kputchar(*p);
-       }
-   }
-   va_end(args);
+void printf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    char buf[65];
+
+    for (const char *p = fmt; *p; p++) {
+        if (*p != '%') {
+            kputchar(*p);
+            continue;
+        }
+        p++;
+
+        // parse length modifiers: ll, l
+        int long_cnt = 0;
+        while (*p == 'l') {
+            long_cnt++;
+            p++;
+        }
+
+        bool uppercase = false;
+        switch (*p) {
+        case '%':
+            kputchar('%');
+            break;
+
+        case 'c': {
+            char c = (char)va_arg(ap, int);
+            kputchar(c);
+            break;
+        }
+
+        case 's': {
+            char *s = va_arg(ap, char *);
+            while (*s)
+                kputchar(*s++);
+            break;
+        }
+
+        case 'd':
+        case 'i': {
+            // signed integer
+            long long v;
+            if (long_cnt >= 2)
+                v = va_arg(ap, long long);
+            else if (long_cnt == 1)
+                v = va_arg(ap, long);
+            else
+                v = va_arg(ap, int);
+
+            bool neg = v < 0;
+            unsigned long long u = neg ? -v : v;
+            int len = 0;
+            do {
+                buf[len++] = '0' + (u % 10);
+                u /= 10;
+            } while (u && len < (int)sizeof(buf));
+            if (neg)
+                buf[len++] = '-';
+            while (len)
+                kputchar(buf[--len]);
+            break;
+        }
+
+        case 'u': {
+            // unsigned decimal
+            unsigned long long u;
+            if (long_cnt >= 2)
+                u = va_arg(ap, unsigned long long);
+            else if (long_cnt == 1)
+                u = va_arg(ap, unsigned long);
+            else
+                u = va_arg(ap, unsigned int);
+
+            int len = 0;
+            do {
+                buf[len++] = '0' + (u % 10);
+                u /= 10;
+            } while (u && len < (int)sizeof(buf));
+            while (len)
+                kputchar(buf[--len]);
+            break;
+        }
+
+        case 'o': {
+            // unsigned octal
+            unsigned long long u;
+            if (long_cnt >= 2)
+                u = va_arg(ap, unsigned long long);
+            else if (long_cnt == 1)
+                u = va_arg(ap, unsigned long);
+            else
+                u = va_arg(ap, unsigned int);
+
+            int len = 0;
+            do {
+                buf[len++] = '0' + (u & 7);
+                u >>= 3;
+            } while (u && len < (int)sizeof(buf));
+            while (len)
+                kputchar(buf[--len]);
+            break;
+        }
+
+        case 'x':
+        case 'X': {
+            // unsigned hex
+            uppercase = (*p == 'X');
+            unsigned long long u;
+            if (long_cnt >= 2)
+                u = va_arg(ap, unsigned long long);
+            else if (long_cnt == 1)
+                u = va_arg(ap, unsigned long);
+            else
+                u = va_arg(ap, unsigned int);
+
+            const char *digits = uppercase
+                ? "0123456789ABCDEF"
+                : "0123456789abcdef";
+            int len = 0;
+            do {
+                buf[len++] = digits[u & 0xF];
+                u >>= 4;
+            } while (u && len < (int)sizeof(buf));
+            while (len)
+                kputchar(buf[--len]);
+            break;
+        }
+
+        case 'p': {
+            // pointer (always treated as unsigned long)
+            unsigned long u = (unsigned long)va_arg(ap, void *);
+            kputchar('0');
+            kputchar('x');
+            const char *digits = "0123456789abcdef";
+            int len = 0;
+            do {
+                buf[len++] = digits[u & 0xF];
+                u >>= 4;
+            } while (u && len < (int)sizeof(buf));
+            while (len)
+                kputchar(buf[--len]);
+            break;
+        }
+
+        default:
+            // unsupported specifier: print it literally
+            kputchar('%');
+            kputchar(*p);
+            break;
+        }
+    }
+
+    va_end(ap);
 }
 
 void clear_display(void) {

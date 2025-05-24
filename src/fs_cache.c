@@ -19,7 +19,7 @@ static int _victim(void) {                      /* least-recently-used */
         if (!_slots[i].valid || _slots[i].last_used < _slots[vic].last_used)
             vic = i;
     if (_slots[vic].dirty)                      /* write-back before reuse */
-        write_blocks(&_slots[vic].buf, _slots[vic].lba, 1);
+        (void)write_blocks(&_slots[vic].buf, _slots[vic].lba, 1);
     return vic;
 }
 
@@ -35,7 +35,7 @@ void fs_cache_init(void) {
 void fs_cache_flush(void) {
     for (int i = 0; i < FS_CACHE_SLOT_MAX; ++i)
         if (_slots[i].valid && _slots[i].dirty) {
-            write_blocks(&_slots[i].buf, _slots[i].lba, 1);
+            (void)write_blocks(&_slots[i].buf, _slots[i].lba, 1);
             _slots[i].dirty = false;
         }
 }
@@ -44,7 +44,7 @@ void fs_cache_read(uint32_t lba, struct BlockBuffer *out) {
     int idx = _find(lba);
     if (idx < 0) {                              /* miss – load from disk */
         idx = _victim();
-        read_blocks(&_slots[idx].buf, lba, 1);
+        (void)read_blocks(&_slots[idx].buf, lba, 1);
         _slots[idx].lba   = lba;
         _slots[idx].valid = true;
         _slots[idx].dirty = false;

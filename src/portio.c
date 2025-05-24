@@ -27,3 +27,7 @@ uint16_t in16(uint16_t port) {
     );
     return result;
 }
+
+void io_wait(void) {
+    out(0x80, 0);
+}

@@ -51,7 +51,7 @@ struct BlockBuffer {
  * @param logical_block_address The starting LBA address to read from.
  * @param block_count           The number of blocks (512 bytes each) to read.
  */
-void read_blocks(void *ptr, uint32_t logical_block_address, uint8_t block_count);
+int32_t read_blocks (void *ptr, uint32_t lba, uint8_t cnt);
 
 /**
  * @brief Write blocks to the primary ATA drive using PIO mode.
@@ -60,6 +60,6 @@ void read_blocks(void *ptr, uint32_t logical_block_address, uint8_t block_count)
  * @param logical_block_address The starting LBA address to write to.
  * @param block_count           The number of blocks (512 bytes each) to write.
  */
-void write_blocks(const void *ptr, uint32_t logical_block_address, uint8_t block_count);
+int32_t write_blocks(const void *ptr, uint32_t lba, uint8_t cnt);
 
 #endif // _DISK_H

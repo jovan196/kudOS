@@ -36,4 +36,6 @@ void out16(uint16_t port, uint16_t data);
  */
 uint16_t in16(uint16_t port);
 
+void io_wait(void);
+
 #endif

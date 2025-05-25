@@ -10,9 +10,22 @@
 #include "header/memory_test.h"
 #include "header/filesystem/ext2.h"
 #include "header/fs_test.h"
-extern uint8_t _fs_test_buf[];
-// ukuran buffer FS test: 16 blok (8 KiB)
 
+// ukuran buffer FS test: 16 blok (8 KiB)
+/**
+#define FS_TEST_BUF_BLOCKS 16
+static uint8_t _fs_test_buf[FS_TEST_BUF_BLOCKS * BLOCK_SIZE];
+
+// parse decimal string → uint32_t
+static uint32_t parse_uint(const char *s) {
+    uint32_t v = 0;
+    while (*s >= '0' && *s <= '9') {
+        v = v * 10 + (*s - '0');
+        s++;
+    }
+    return v;
+}
+*/
 
 // Simple in-kernel text editor; ESC to exit
 static void shell_editor(void) {
@@ -95,28 +108,18 @@ void shell_main(void) {
             
             // Simple command handling
             if (strcmp(buf, "help") == 0) {
-            printf("Perintah tersedia:\n");
-            printf("help                    : menampilkan daftar perintah\n");
-            printf("clear                   : membersihkan buffer layar\n");
-            printf("edit                    : membuka text editor\n");
-            printf("restart                 : restart sistem\n");
-            printf("pci                     : scan dan tampilkan perangkat PCI\n");
-            printf("memtest                 : test memori dan DMA\n");
-            printf("\nFilesystem Commands:\n");
-            printf("fs_test write <name> <size> : tulis file ke filesystem\n");
-            printf("fs_test read <name>         : baca file dari filesystem\n");
-            printf("fs_test delete <name>       : hapus file dari filesystem\n");
-            printf("delete <filename>           : hapus file tertentu\n");
-            printf("\nDelete Test Commands:\n");
-            printf("test_delete                 : jalankan comprehensive delete test\n");
-            printf("simple_delete               : jalankan simple delete test\n");
-            printf("debug_parent                : debug parent inode info\n");
-            printf("debug_fs                    : debug filesystem state\n");
-            printf("test_comprehensive         : jalankan semua test delete\n");
-            printf("\nNavigasi:\n");
-            printf("↑/↓           : scroll sejarah terminal\n");
-            printf("Page Up/Down  : scroll 10 baris sekaligus\n");
-
+                printf("Perintah tersedia: help, clear, edit, restart, pci, memtest\n");
+                printf("help : menampilkan daftar perintah\n");
+                printf("clear : membersihkan buffer layar\n");
+                printf("edit : membuka text editor\n");
+                printf("restart : restart sistem\n");
+                printf("pci : scan dan tampilkan perangkat PCI\n");
+                printf("memtest : test memori dan DMA\n");
+                printf("fs_test write <name> <size> : tulis file ke filesystem\n");
+                printf("fs_test read <name> : baca file dari filesystem\n");
+                printf("\nNavigasi: \n");
+                printf("↑/↓ : scroll sejarah terminal\n");
+                printf("Page Up/Down : scroll 10 baris sekaligus\n");
             } else if (strcmp(buf, "clear") == 0) {
                 clear_display();
             } else if (strcmp(buf, "pci") == 0) {
@@ -136,22 +139,6 @@ void shell_main(void) {
                 shell_editor();
             } else if (strcmp(buf, "memtest") == 0) {
                 run_memory_tests();
-            } else if (strcmp(buf, "test_delete") == 0) {
-                test_delete_operations();
-            }else if (strcmp(buf, "debug_fs") == 0) {
-            debug_filesystem_state();
-            } else if (strcmp(buf, "test_comprehensive") == 0) {
-                comprehensive_delete_test();
-            } else if (strcmp(buf, "test_buffer") == 0) {
-                test_buffer_simple();
-            } else if (memcmp(buf, "delete ", 7) == 0) {
-                // parse "delete <filename>"
-                char *filename = buf + 7;
-                if (strlen(filename) > 0) {
-                    fs_test_delete(filename, false);
-                } else {
-                    printf("Usage: delete <filename>\n");
-                }
             } else if (memcmp(buf, "fs_test ", 8) == 0) {
                 // parse "fs_test <cmd> <name> [size]"
                 char *p = buf + 8;
@@ -171,20 +158,13 @@ void shell_main(void) {
                     fs_test_write(name, size);
                 } else if (strcmp(cmd, "read") == 0) {
                     fs_test_read(name);
-                } else if (strcmp(cmd, "delete") == 0) {
-                    fs_test_delete(name, false);
                 } else {
-                    printf("Usage: fs_test write <name> <size> | fs_test read <name> | fs_test delete <name>\n");
+                    printf("Usage: fs_test write <name> <size> | fs_test read <name>\n");
                 }
-                } else if (strcmp(buf, "debug_parent") == 0) {
-                    debug_parent_inode();
-                } else if (strcmp(buf, "simple_delete") == 0) {
-                    simple_delete_test();
             } else if (pos > 0) {
                 printf("Perintah tidak diketahui: %s\n", buf);
                 printf("Ketik 'help' untuk menampilkan daftar perintah\n");
             }
-            
         } else {
             // We're in scrollback mode - just wait for input events
             // which will be handled by the keyboard ISR

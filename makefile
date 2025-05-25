@@ -84,6 +84,16 @@ disk:
 	@mkdir -p $(OUTPUT_FOLDER)
 	@qemu-img create -f raw $(OUTPUT_FOLDER)/$(DISK_NAME).bin 4M
 
+# Convert to VHD format for VirtualBox Compatibility
+vhd: disk
+	@VBoxManage convertfromraw \
+		$(OUTPUT_FOLDER)/$(DISK_NAME).bin \
+		$(OUTPUT_FOLDER)/$(DISK_NAME).vhd --format VHD \
+		--variant Fixed
+	@echo "Virtual disk created: $(OUTPUT_FOLDER)/$(DISK_NAME).vhd"
+   
+
+
 # Aggregate targets
 build: kernel iso
 all: disk build

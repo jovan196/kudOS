@@ -2,6 +2,7 @@
 #define _SYSCALL_H
 
 #include <stdint.h>
+#include <stddef.h>
 
 // System call numbers
 #define SYS_EXIT        1
@@ -49,6 +50,7 @@
 #define SYS_GET_KEY        102
 
 // System call handler
+struct InterruptFrame;
 void syscall_init(void);
 void syscall_handler(struct InterruptFrame* frame);
 

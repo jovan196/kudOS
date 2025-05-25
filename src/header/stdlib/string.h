@@ -26,7 +26,7 @@ void* memset(void *s, int c, size_t n);
  * 
  * @return Pointer dest
 */
-void* memcpy(void* restrict dest, const void* restrict src, size_t n);
+void* memcpy(void* dest, const void* src, size_t n);
 
 /**
  * C standard memcmp, check man memcmp or
@@ -83,5 +83,8 @@ size_t strlen(const char *s);
  * @return The number of characters that would have been written if size had been sufficiently large
  */
 int snprintf(char *str, size_t size, const char *format, ...);
+
+char *strcpy(char *dest, const char *src);
+char *strncpy(char *dest, const char *src, size_t n);
 
 #endif

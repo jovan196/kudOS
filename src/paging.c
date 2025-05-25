@@ -3,6 +3,7 @@
 #include "header/kprintf.h"
 #include "header/interrupt.h"
 #include "header/stdlib/string.h"
+#include "header/cpu/idt.h"
 
 // Kernel virtual base address (higher half kernel at 3GB)
 #define KERNEL_VIRTUAL_BASE 0xC0000000
@@ -10,9 +11,6 @@
 
 page_directory_t* kernel_page_directory = NULL;
 page_directory_t* current_page_directory = NULL;
-
-// Pre-allocated page tables for kernel space (avoid dynamic allocation during init)
-static page_table_t kernel_page_tables[256] __attribute__((aligned(PAGE_SIZE)));
 
 // Enable paging by setting CR0.PG bit
 void paging_enable(void) {
@@ -81,6 +79,16 @@ void paging_map_page(page_directory_t* dir, uint32_t virtual_addr,
     paging_flush_tlb_entry(virtual_addr);
 }
 
+// Unmap a virtual page from the specified directory
+void paging_unmap_page(page_directory_t* dir, uint32_t virtual_addr) {
+    virtual_address_t vaddr = { .value = virtual_addr };
+    uint32_t pd_entry = dir->entries[vaddr.directory];
+    if (!(pd_entry & PAGE_PRESENT)) return;
+    page_table_t* table = (page_table_t*)(pd_entry & PAGE_ALIGN_MASK);
+    table->entries[vaddr.table] = 0;
+    paging_flush_tlb_entry(virtual_addr);
+}
+
 // Initialize paging for kernel
 void paging_init(void) {
     printf("Initializing paging subsystem...\n");
@@ -103,6 +111,13 @@ void paging_init(void) {
                        KERNEL_VIRTUAL_BASE + 0x100000 + i,
                        0x100000 + i,
                        PAGE_PRESENT | PAGE_WRITABLE);
+    }
+    for (uint32_t off = 0; off < 0x01000000; off += PAGE_SIZE) {
+    paging_map_page(kernel_page_directory,
+                    KERNEL_HEAP_BASE + off,
+                    /* fisik arbitrary, akan di-ganti saat alloc  */
+                    0,                       /* placeholder */
+                    PAGE_PRESENT | PAGE_WRITABLE);
     }
     
     // Map VGA buffer (identity and higher half)

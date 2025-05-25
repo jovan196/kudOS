@@ -23,7 +23,7 @@ struct InterruptFrame {
     uint32_t edi, esi, ebp, esp, ebx, edx, ecx, eax;
     uint32_t int_number, error_code;
     uint32_t eip, cs, eflags, useresp, ss;
-};
+} __attribute__((packed));
 
 void pic_ack(uint8_t irq);
 void pic_remap(void);

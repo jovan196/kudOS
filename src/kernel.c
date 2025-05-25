@@ -25,10 +25,12 @@
 #include "user/shell_user_binary.h"
 
 #define KERNEL_STACK_SIZE 8192
-static uint8_t kernel_stack[KERNEL_STACK_SIZE] __attribute__((aligned(16)));
+extern uint8_t kernel_stack[];
 
 extern void keyboard_isr_asm(void);
 extern struct GDTR _gdt_gdtr;
+
+bool mem_ready = false; // Flag to track if memory is initialized
 
 // Flag to track if in logo display mode
 int logo_display_active = 1;
@@ -81,15 +83,18 @@ void launch_user_shell(void) {
 
 void initialize_hardware_components(void)
 {
+    if (!mem_ready) {
+            // Initialize memory management
+        printf("\nInitializing memory management...\n");
+        memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
+        mem_ready = true; // Set memory ready flag
+    }
     // Clear screen again after logo
     clear_display();
 
     printf("OS-2025-kudos: Initializing hardware components\n");
     printf("================================================\n");
 
-    // Initialize memory management
-    printf("\nInitializing memory management...\n");
-    memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
 
     // Initialize DMA
     printf("\nInitializing DMA controllers...\n");
@@ -460,10 +465,12 @@ void kernel_setup(void)
 {
     clear_display();
 
-    paging_init();
+    // Initialize memory management
+    printf("\nInitializing memory management...\n");
+    memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
 
-    uintptr_t stack_top = (uintptr_t)kernel_stack + KERNEL_STACK_SIZE;
-    tss_init((uint32_t)&stack_top);
+    idt_initialize();
+    set_interrupt_gate(14, page_fault_handler_asm, 0);
 
     process_init();
 
@@ -488,7 +495,6 @@ void kernel_setup(void)
     printf("\nPress any key to start\n");
 
     // Initialize interrupt handling
-    idt_initialize();
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);
     pic_remap();
     activate_keyboard_interrupt();

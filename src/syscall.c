@@ -6,10 +6,30 @@
 #include <stddef.h>
 
 extern void syscall_entry(void);
+extern void syscall_handler_asm(void);
+
+// Assembly entry for syscall handler
+__asm__(
+    ".global syscall_handler_asm\n"
+    "syscall_handler_asm:\n"
+    "pushal\n"
+    "pushl %ds\n"
+    "pushl %es\n"
+    "mov $0x10, %ax\n"
+    "mov %ax, %ds\n"
+    "mov %ax, %es\n"
+    "pushl %esp\n"
+    "call syscall_handler\n"
+    "add $4, %esp\n"
+    "popl %es\n"
+    "popl %ds\n"
+    "popal\n"
+    "iret\n"
+);
 
 void syscall_init(void) {
     // Set up INT 0x80 for system calls
-    set_interrupt_gate(0x80, syscall_entry, 3); // DPL=3 for user access
+    set_interrupt_gate(0x80, syscall_handler_asm, 3); // DPL=3 for user access
     printf("System call interface initialized (INT 0x80)\n");
 }
 
@@ -107,4 +127,14 @@ void sys_exit(int status) {
     printf("Process exited with status %d\n", status);
     // TODO: Implement process termination
     while(1); // Halt for now
+}
+
+int sys_write(int fd, const void* buf, size_t count) {
+    (void)fd;
+    return sys_console_write(buf, count);
+}
+
+int sys_read(int fd, void* buf, size_t count) {
+    (void)fd;
+    return sys_console_read(buf, count);
 }

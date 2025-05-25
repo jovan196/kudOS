@@ -4,7 +4,7 @@
 // Define TSS
 tss_t kernel_tss;
 
-__attribute__((section(".gdt")))
+__attribute__((aligned(8),section(".gdt")))
 struct GlobalDescriptorTable _gdt = {
     .table = {
         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
@@ -84,7 +84,8 @@ struct GDTR _gdt_gdtr = {
 
 // Initialize TSS
 void tss_init(uint32_t kernel_stack) {
-    memset(&kernel_tss, 0, sizeof(tss_t));
+    memset(&kernel_tss, 0, sizeof(kernel_tss));
+    kernel_tss.iomap_base = sizeof(tss_t); // No I/O permissions
     
     kernel_tss.ss0 = GDT_KERNEL_DATA_SEGMENT_SELECTOR;
     kernel_tss.esp0 = kernel_stack;
@@ -111,7 +112,8 @@ void tss_init(uint32_t kernel_stack) {
     _gdt.table[5].base_high = (tss_base >> 24) & 0xFF;
     
     // Load TSS
-    __asm__ volatile("ltr %0" : : "r"((uint16_t)GDT_TSS_SEGMENT_SELECTOR));
+    uint16_t sel = GDT_TSS_SEGMENT_SELECTOR;
+    __asm__ volatile("ltr %0" : : "r"(sel));
 }
 
 void gdt_set_kernel_stack(uint32_t stack) {

@@ -8,6 +8,7 @@
 #define PAGE_SIZE           4096
 #define PAGE_ENTRIES        1024
 #define PAGE_ALIGN_MASK     0xFFFFF000
+#define KERNEL_HEAP_BASE    0xC1000000
 
 // Page directory/table entry flags
 #define PAGE_PRESENT        0x001   // Page present in memory
@@ -59,6 +60,9 @@ uint32_t paging_get_physical_address(page_directory_t* dir, uint32_t virtual_add
 void paging_flush_tlb_entry(uint32_t virtual_addr);
 
 // Page fault handler
+struct InterruptFrame;
 void page_fault_handler(struct InterruptFrame *frame);
+void page_fault_handler_asm(void);
+
 
 #endif

@@ -59,6 +59,24 @@ size_t strlen(const char *s) {
     return len;
 }
 
+char *strcpy(char *dest, const char *src) {
+    char *p = dest;
+    while ((*p++ = *src++));
+    return dest;
+}
+
+char *strncpy(char *dest, const char *src, size_t n) {
+    char *p = dest;
+    size_t i;
+    for (i = 0; i < n && src[i] != '\0'; i++) {
+        p[i] = src[i];
+    }
+    for (; i < n; i++) {
+        p[i] = '\0';
+    }
+    return dest;
+}
+
 // Format and write a string to the given buffer with size constraint
 int snprintf(char *str, size_t size, const char *format, ...) {
     va_list args;

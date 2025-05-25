@@ -20,6 +20,7 @@
 #include "header/paging.h"
 #include "header/process.h"
 #include "header/syscall.h"
+#include "header/port.h"
 
 // Include embedded user shell binary
 #include "user/shell_user_binary.h"
@@ -45,40 +46,45 @@ static memory_map_entry_t memory_map[] = {
 };
 
 void launch_user_shell(void) {
-    printf("\nLaunching user-mode shell...\n");
-    
-    // Create process for shell
-    process_t* shell_proc = process_create("shell");
-    if (!shell_proc) {
-        printf("Failed to create shell process\n");
-        return;
+    // Debug output to serial port
+    const char* debug_start = "SYSCALL TEST START\n";
+    for (int i = 0; debug_start[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_start[i]);
     }
     
-    // Map user space for shell (0x08048000 - 0x08148000 = 1MB)
-    for (uint32_t addr = 0x08048000; addr < 0x08148000; addr += PAGE_SIZE) {
-        uint32_t phys = (uint32_t)memory_alloc(PAGE_SIZE);
-        paging_map_page(shell_proc->page_directory, addr, phys,
-                       PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER);
+    printf("\nTesting syscall interface in kernel mode...\n");
+    
+    // Test syscall interface directly
+    printf("Testing SYS_WRITE syscall...\n");
+    
+    const char* debug_write = "SYS_WRITE TEST\n";
+    for (int i = 0; debug_write[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_write[i]);
     }
     
-    // Map user stack (grows down from 0xC0000000)
-    for (uint32_t addr = 0xC0000000 - USER_STACK_SIZE; 
-         addr < 0xC0000000; addr += PAGE_SIZE) {
-        uint32_t phys = (uint32_t)memory_alloc(PAGE_SIZE);
-        paging_map_page(shell_proc->page_directory, addr, phys,
-                       PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER);
+    // Create a fake interrupt frame to test syscall
+    struct InterruptFrame test_frame;
+    test_frame.eax = SYS_WRITE;  // syscall number
+    test_frame.ebx = 1;          // stdout
+    test_frame.ecx = (uint32_t)"Hello from syscall!\n";  // buffer
+    test_frame.edx = 21;         // length
+    
+    syscall_handler(&test_frame);
+    
+    printf("Syscall test completed. Return value: %d\n", test_frame.eax);
+    
+    const char* debug_complete = "SYSCALL TEST COMPLETE\n";
+    for (int i = 0; debug_complete[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_complete[i]);
     }
     
-    // Copy shell binary to user space
-    paging_switch_directory(shell_proc->page_directory);
-    memcpy((void*)0x08048000, shell_user_bin, shell_user_bin_len);
-    
-    // Set up process state
-    current_process = shell_proc;
-    shell_proc->state = PROCESS_RUNNING;
-    
-    // Jump to user mode
-    process_jump_to_usermode(0x08048000, 0xC0000000 - 4);
+    printf("\nSyscall interface test finished. Halting for now.\n");
+    while(1) {
+        __asm__ volatile("hlt");
+    }
 }
 
 void initialize_hardware_components(void)
@@ -463,20 +469,126 @@ void kernel_setup_gdt_test(void)
 
 void kernel_setup(void)
 {
+    // Write directly to serial port for debugging (COM1: 0x3F8)
+    // This should work even if VGA/printf doesn't
+    const char* debug_msg = "KERNEL STARTED\n";
+    for (int i = 0; debug_msg[i] != '\0'; i++) {
+        // Wait for transmit ready
+        while (!(inb(0x3F8 + 5) & 0x20));
+        // Send character
+        outb(0x3F8, debug_msg[i]);
+    }
+    
+    // Add direct VGA memory write for early debugging
+    char *vga_memory = (char *)0xB8000;
+    vga_memory[0] = 'K';
+    vga_memory[1] = 0x07; // White on black
+    vga_memory[2] = 'E';
+    vga_memory[3] = 0x07;
+    vga_memory[4] = 'R';
+    vga_memory[5] = 0x07;
+    vga_memory[6] = 'N';
+    vga_memory[7] = 0x07;
+    vga_memory[8] = 'E';
+    vga_memory[9] = 0x07;
+    vga_memory[10] = 'L';
+    vga_memory[11] = 0x07;
+    vga_memory[12] = ' ';
+    vga_memory[13] = 0x07;
+    vga_memory[14] = 'S';
+    vga_memory[15] = 0x07;
+    vga_memory[16] = 'T';
+    vga_memory[17] = 0x07;
+    vga_memory[18] = 'A';
+    vga_memory[19] = 0x07;
+    vga_memory[20] = 'R';
+    vga_memory[21] = 0x07;
+    vga_memory[22] = 'T';
+    vga_memory[23] = 0x07;
+    
+    // Initialize display first
+    framebuffer_clear();
     clear_display();
-
-    // Initialize memory management
-    printf("\nInitializing memory management...\n");
-    memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
-
+    
+    // Test basic output
+    printf("OS-2025-kudos Kernel Boot Process\n");
+    printf("==================================\n");
+    printf("Step 1: Display initialized\n");
+    
+    // Write debug messages to serial port throughout boot process
+    const char* debug_step1 = "STEP 1: GDT\n";
+    for (int i = 0; debug_step1[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_step1[i]);
+    }
+    
+    // Initialize GDT (should already be done but let's be sure)
+    printf("Step 2: Setting up GDT...\n");
+    load_gdt(&_gdt_gdtr);
+    printf("Step 3: GDT loaded successfully\n");
+    
+    const char* debug_step2 = "STEP 2: IDT\n";
+    for (int i = 0; debug_step2[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_step2[i]);
+    }
+    
+    // Initialize IDT for interrupts
+    printf("Step 4: Setting up IDT...\n");
     idt_initialize();
-    set_interrupt_gate(14, page_fault_handler_asm, 0);
-
+    pic_remap();
+    activate_keyboard_interrupt();
+    printf("Step 5: IDT and interrupts initialized\n");
+    
+    const char* debug_step3 = "STEP 3: MEMORY\n";
+    for (int i = 0; debug_step3[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_step3[i]);
+    }
+    
+    // Initialize memory management
+    printf("Step 6: Initializing memory management...\n");
+    if (!mem_ready) {
+        memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
+        mem_ready = true;
+    }
+    printf("Step 7: Memory management ready\n");
+    
+    const char* debug_step4 = "STEP 4: PROCESS\n";
+    for (int i = 0; debug_step4[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_step4[i]);
+    }
+    
+    // Initialize process management
+    printf("Step 8: Initializing process management...\n");
     process_init();
-
+    printf("Step 9: Process management ready\n");
+    
+    const char* debug_step5 = "STEP 5: SYSCALL\n";
+    for (int i = 0; debug_step5[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_step5[i]);
+    }
+    
+    // Initialize syscall interface
+    printf("Step 10: Initializing syscall interface...\n");
     syscall_init();
-
-    // kudOS ASCII
+    printf("Step 11: Syscall interface ready\n");
+    
+    printf("\n=== KERNEL BOOT SUCCESSFUL ===\n");
+    
+    const char* debug_logo = "DISPLAYING LOGO\n";
+    for (int i = 0; debug_logo[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_logo[i]);
+    }
+    
+    // Clear screen and display the fancy ASCII logo
+    framebuffer_clear();
+    clear_display();
+    
+    // Display the kudOS ASCII logo
     printf("                                      ,----..               \n");
     printf("      ,-.                            /   /   \\   .--.--.    \n");
     printf("  ,--/ /|                    ,---,  /   .     : /  /    '.  \n");
@@ -491,35 +603,37 @@ void kernel_setup(void)
     printf(";  |,'    :  ,      .-./   :    :|   \\   \\ .'    `--'---'   \n");
     printf("'--'       `--`----'    \\   \\  /      `---`                 \n");
     printf("                         `----'                             \n");
+    printf("\n");
+    printf("                    Welcome to OS-2025-kudos!\n");
+    printf("              A modern operating system with syscall support\n");
+    printf("\n");
+    printf("Press any key to continue to syscall testing...\n");
 
-    printf("\nPress any key to start\n");
-
-    // Initialize interrupt handling
+    // Set up keyboard interrupt for logo interaction
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);
-    pic_remap();
-    activate_keyboard_interrupt();
     __asm__ volatile("sti");
 
-    // Instead of a timer, we'll wait for a keypress in the main loop
-    while (logo_display_active)
-    {
-        // Wait for keyboard interrupt to change logo_display_active
+    const char* debug_wait = "WAITING FOR KEYPRESS\n";
+    for (int i = 0; debug_wait[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_wait[i]);
     }
 
-    // Initialize enhanced hardware components
-    initialize_hardware_components();
+    // Wait for a keypress (logo_display_active will be changed by keyboard interrupt)
+    while (logo_display_active) {
+        __asm__ volatile("hlt");
+    }
 
-    initialize_filesystem_ext2();
-    printf("\nOS-2025-kudos> Running component demos\n");
-
-    // Shell initialization
-
-    printf("\nOS-2025-kudos starting shell...\n");
-
-    // Initialize polling counter for PCI hotplug detection
-    printf("\nEntering shell with background PCI monitoring\n");
-    printf("===========================================\n");
-    // shell_main();
-
+    const char* debug_syscall = "STARTING SYSCALL TESTS\n";
+    for (int i = 0; debug_syscall[i] != '\0'; i++) {
+        while (!(inb(0x3F8 + 5) & 0x20));
+        outb(0x3F8, debug_syscall[i]);
+    }
+    
+    // Clear screen and start syscall testing
+    framebuffer_clear();
+    clear_display();
+    
+    // Now test syscall interface
     launch_user_shell();
 }

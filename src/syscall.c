@@ -3,29 +3,10 @@
 #include "header/cpu/idt.h"
 #include "header/keyboard.h"
 #include "header/kprintf.h"
+#include "header/process.h"
 #include <stddef.h>
 
-extern void syscall_entry(void);
 extern void syscall_handler_asm(void);
-
-// Assembly entry for syscall handler
-__asm__(
-    ".global syscall_handler_asm\n"
-    "syscall_handler_asm:\n"
-    "pushal\n"
-    "pushl %ds\n"
-    "pushl %es\n"
-    "mov $0x10, %ax\n"
-    "mov %ax, %ds\n"
-    "mov %ax, %es\n"
-    "pushl %esp\n"
-    "call syscall_handler\n"
-    "add $4, %esp\n"
-    "popl %es\n"
-    "popl %ds\n"
-    "popal\n"
-    "iret\n"
-);
 
 void syscall_init(void) {
     // Set up INT 0x80 for system calls
@@ -70,11 +51,28 @@ void syscall_handler(struct InterruptFrame* frame) {
     }
 }
 
+// User space address validation
+static bool is_valid_user_pointer(const void* ptr, size_t size) {
+    uint32_t addr = (uint32_t)ptr;
+    uint32_t end_addr = addr + size;
+    
+    // Check for overflow
+    if (end_addr < addr) return false;
+    
+    // User space should be below kernel space (0xC0000000)
+    // and above minimum user address (0x08048000)
+    if (addr < 0x08048000 || end_addr >= 0xC0000000) {
+        return false;
+    }
+    
+    return true;
+}
+
 // System call implementations
 int sys_console_write(const char* str, size_t len) {
-    // Validate user pointer (check if in user space)
-    if ((uint32_t)str >= 0xC0000000) {
-        return -1; // Invalid pointer
+    // Validate user pointer
+    if (!is_valid_user_pointer(str, len)) {
+        return -1; // EFAULT - Invalid address
     }
     
     for (size_t i = 0; i < len; i++) {
@@ -84,8 +82,8 @@ int sys_console_write(const char* str, size_t len) {
 }
 
 int sys_console_read(char* buf, size_t len) {
-    if ((uint32_t)buf >= 0xC0000000) {
-        return -1;
+    if (!is_valid_user_pointer(buf, len)) {
+        return -1; // EFAULT - Invalid address
     }
     
     // Simple implementation - read one line
@@ -124,9 +122,28 @@ int sys_get_key(void) {
 }
 
 void sys_exit(int status) {
-    printf("Process exited with status %d\n", status);
-    // TODO: Implement process termination
-    while(1); // Halt for now
+    if (current_process) {
+        printf("Process %d (%s) exited with status %d\n", 
+               current_process->pid, current_process->name, status);
+        current_process->exit_status = status;
+        current_process->state = PROCESS_ZOMBIE;
+        
+        // TODO: Implement proper process cleanup
+        // - Free user pages
+        // - Close file descriptors  
+        // - Notify parent process
+        
+        // For now, just switch back to kernel
+        // In a real OS, we'd schedule another process
+        printf("Returning to kernel...\n");
+    } else {
+        printf("sys_exit called with no current process!\n");
+    }
+    
+    // Infinite loop to prevent returning to user space
+    while(1) {
+        __asm__ volatile("hlt");
+    }
 }
 
 int sys_write(int fd, const void* buf, size_t count) {

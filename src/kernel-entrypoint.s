@@ -3,6 +3,8 @@ global load_gdt     ; load GDT table
 global keyboard_isr_asm  ; keyboard interrupt handler
 extern kernel_setup ; kernel
 extern keyboard_isr ; C keyboard handler
+extern _paging_kernel_page_directory ; Defined in paging.c
+extern _linker_kernel_stack_top    ; Defined in linker.ld
 
 KERNEL_STACK_SIZE equ 4096           ; size of stack in bytes
 MAGIC_NUMBER      equ 0x1BADB002     ; define the magic number constant
@@ -22,12 +24,45 @@ align 4                              ; the code must be 4 byte aligned
     dd CHECKSUM                      ; and the checksum
 
 
-section .text                                  ; start of the text (code) 
-loader:                                        ; the loader label (defined as entry point in linker script)
-    mov  esp, kernel_stack + KERNEL_STACK_SIZE ; setup stack register to proper location
-    call kernel_setup
-.loop:
-    jmp .loop                                  ; loop forever
+section .text
+align 4
+
+global loader
+loader:
+    cli                         ; disable interrupts
+    call load_gdt               ; muat GDT
+
+    ; 1) Set CR3 ke physical address page-directory
+    mov   eax, _paging_kernel_page_directory
+    mov   cr3, eax
+
+    ; 2) Enable PSE (4 MiB pages) di CR4
+    mov   eax, cr4
+    or    eax, 0x10             ; bit4 = PSE
+    mov   cr4, eax
+
+    ; 3) Enable paging (PG) di CR0
+    mov   eax, cr0
+    or    eax, 0x80000000       ; bit31 = PG
+    mov   cr0, eax
+    
+    ; setelah ini semua fetch instruksi sudah pakai virtual address
+
+    jmp   loader2               ; lompat ke kode di virtual space
+
+loader2:
+    ; 4) Hapus identity‐map PDE[0] (boot stage only)
+    mov   eax, _paging_kernel_page_directory
+    mov   dword [eax], 0
+
+    ; 5) Inisialisasi stack (virtual)
+    mov   esp, _linker_kernel_stack_top
+    mov   ebp, esp
+
+    ; 6) Panggil C entrypoint
+    call  kernel_setup
+
+    hlt                         ; seharusnya tidak kembali
 
 ; Keyboard ISR
 keyboard_isr_asm:

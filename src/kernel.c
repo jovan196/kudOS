@@ -4,6 +4,7 @@
 #include "header/kernel-entrypoint.h"
 #include "header/framebuffer.h"
 #include "header/cpu/idt.h"
+#include "header/cpu/paging.h"
 #include "header/interrupt.h"
 #include "header/keyboard.h"
 #include "header/kprintf.h"
@@ -39,6 +40,12 @@ void initialize_hardware_components(void)
 
     printf("OS-2025-kudos: Initializing hardware components\n");
     printf("================================================\n");
+
+    // Initialize paging system before memory management
+    printf("\nInitializing paging system...\n");
+    paging_init();
+    printf("Paging system initialized - Higher half kernel active\n");
+    printf("Kernel page directory at: 0x%08x\n", (uint32_t)&_paging_kernel_page_directory);
 
     // Initialize memory management
     printf("\nInitializing memory management...\n");
@@ -412,6 +419,12 @@ void kernel_setup_gdt_test(void)
 void kernel_setup(void)
 {
     clear_display();
+
+    // Display kernel virtual addresses to confirm higher half is working
+    printf("Higher Half Kernel Active!\n");
+    printf("kernel_setup() virtual address: 0x%08x\n", (uint32_t)kernel_setup);
+    printf("Framebuffer virtual address: 0x%08x\n", (uint32_t)FRAMEBUFFER_MEMORY_OFFSET);
+    printf("\n");
 
     // kudOS ASCII
     printf("                                      ,----..               \n");

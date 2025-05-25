@@ -11,6 +11,9 @@
  */
 #define GDT_KERNEL_CODE_SEGMENT_SELECTOR 0x8
 #define GDT_KERNEL_DATA_SEGMENT_SELECTOR 0x10
+#define GDT_USER_CODE_SEGMENT_SELECTOR 0x18  // Index 3
+#define GDT_USER_DATA_SEGMENT_SELECTOR 0x20  // Index 4
+#define GDT_TSS_SEGMENT_SELECTOR       0x28  // Index 5
 
 extern struct GDTR _gdt_gdtr;
 
@@ -67,5 +70,28 @@ struct GDTR
     uint16_t size;
     struct GlobalDescriptorTable *address;
 } __attribute__((packed));
+
+typedef struct {
+    uint32_t prev_tss;   // Previous TSS
+    uint32_t esp0;       // Stack pointer for ring 0
+    uint32_t ss0;        // Stack segment for ring 0
+    uint32_t esp1;       // Unused
+    uint32_t ss1;
+    uint32_t esp2;
+    uint32_t ss2;
+    uint32_t cr3;
+    uint32_t eip;
+    uint32_t eflags;
+    uint32_t eax, ecx, edx, ebx;
+    uint32_t esp, ebp, esi, edi;
+    uint32_t es, cs, ss, ds, fs, gs;
+    uint32_t ldt;
+    uint16_t trap;
+    uint16_t iomap_base;
+} __attribute__((packed)) tss_t;
+
+extern tss_t kernel_tss;
+void gdt_set_kernel_stack(uint32_t stack);
+void tss_init(uint32_t kernel_stack);
 
 #endif

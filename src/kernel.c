@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include "header/cpu/gdt.h"
 #include "header/kernel-entrypoint.h"
 #include "header/framebuffer.h"
@@ -16,6 +17,15 @@
 #include "header/fs_cache.h"
 #include "header/stdlib/string.h"
 #include "header/filesystem/ext2.h"
+#include "header/paging.h"
+#include "header/process.h"
+#include "header/syscall.h"
+
+// Include embedded user shell binary
+#include "user/shell_user_binary.h"
+
+#define KERNEL_STACK_SIZE 8192
+static uint8_t kernel_stack[KERNEL_STACK_SIZE] __attribute__((aligned(16)));
 
 extern void keyboard_isr_asm(void);
 extern struct GDTR _gdt_gdtr;
@@ -31,6 +41,43 @@ static memory_map_entry_t memory_map[] = {
     {0xFEE00000, 0x00001000, MEMORY_TYPE_RESERVED, 0}, // APIC region
     {0xFFFC0000, 0x00040000, MEMORY_TYPE_RESERVED, 0}  // BIOS region
 };
+
+void launch_user_shell(void) {
+    printf("\nLaunching user-mode shell...\n");
+    
+    // Create process for shell
+    process_t* shell_proc = process_create("shell");
+    if (!shell_proc) {
+        printf("Failed to create shell process\n");
+        return;
+    }
+    
+    // Map user space for shell (0x08048000 - 0x08148000 = 1MB)
+    for (uint32_t addr = 0x08048000; addr < 0x08148000; addr += PAGE_SIZE) {
+        uint32_t phys = (uint32_t)memory_alloc(PAGE_SIZE);
+        paging_map_page(shell_proc->page_directory, addr, phys,
+                       PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER);
+    }
+    
+    // Map user stack (grows down from 0xC0000000)
+    for (uint32_t addr = 0xC0000000 - USER_STACK_SIZE; 
+         addr < 0xC0000000; addr += PAGE_SIZE) {
+        uint32_t phys = (uint32_t)memory_alloc(PAGE_SIZE);
+        paging_map_page(shell_proc->page_directory, addr, phys,
+                       PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER);
+    }
+    
+    // Copy shell binary to user space
+    paging_switch_directory(shell_proc->page_directory);
+    memcpy((void*)0x08048000, shell_user_bin, shell_user_bin_len);
+    
+    // Set up process state
+    current_process = shell_proc;
+    shell_proc->state = PROCESS_RUNNING;
+    
+    // Jump to user mode
+    process_jump_to_usermode(0x08048000, 0xC0000000 - 4);
+}
 
 void initialize_hardware_components(void)
 {
@@ -413,6 +460,15 @@ void kernel_setup(void)
 {
     clear_display();
 
+    paging_init();
+
+    uintptr_t stack_top = (uintptr_t)kernel_stack + KERNEL_STACK_SIZE;
+    tss_init((uint32_t)&stack_top);
+
+    process_init();
+
+    syscall_init();
+
     // kudOS ASCII
     printf("                                      ,----..               \n");
     printf("      ,-.                            /   /   \\   .--.--.    \n");
@@ -457,5 +513,7 @@ void kernel_setup(void)
     // Initialize polling counter for PCI hotplug detection
     printf("\nEntering shell with background PCI monitoring\n");
     printf("===========================================\n");
-    shell_main();
+    // shell_main();
+
+    launch_user_shell();
 }

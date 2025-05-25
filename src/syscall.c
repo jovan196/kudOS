@@ -1,33 +1,110 @@
 #include "header/syscall.h"
-#include "header/keyboard.h"
-#include "header/framebuffer.h"
-#include "header/filesystem/ext2.h"
 #include "header/interrupt.h"
-#include <stdint.h>
+#include "header/cpu/idt.h"
+#include "header/keyboard.h"
+#include "header/kprintf.h"
+#include <stddef.h>
 
-void syscall_dispatcher(struct InterruptFrame *f) {
-    uint32_t num = f->eax;
-    switch (num) {
-        case SYS_WRITE:
-            f->eax = sys_write(f->ebx, (void*)f->ecx, f->edx);
-            break;
-        case SYS_READ:
-            f->eax = sys_read(f->ebx, (void*)f->ecx, f->edx);
-            break;
-        case SYS_OPEN:
-            f->eax = sys_open((const char*)f->ebx, f->ecx);
-            break;
-        case SYS_CLOSE:
-            f->eax = sys_close(f->ebx);
-            break;
-        case SYS_EXEC:
-            // Argv ada di [esi], agar simplenya: only NULL-terminated list
-            f->eax = sys_exec((const char*)f->ebx, (char* const*)f->esi);
-            break;
+extern void syscall_entry(void);
+
+void syscall_init(void) {
+    // Set up INT 0x80 for system calls
+    set_interrupt_gate(0x80, syscall_entry, 3); // DPL=3 for user access
+    printf("System call interface initialized (INT 0x80)\n");
+}
+
+void syscall_handler(struct InterruptFrame* frame) {
+    // System call number in EAX
+    // Arguments in EBX, ECX, EDX, ESI, EDI
+    // Return value goes in EAX
+    
+    switch (frame->eax) {
         case SYS_EXIT:
-            sys_exit((int)f->ebx);
+            sys_exit(frame->ebx);
             break;
+            
+        case SYS_WRITE:
+            frame->eax = sys_write(frame->ebx, (const void*)frame->ecx, frame->edx);
+            break;
+            
+        case SYS_READ:
+            frame->eax = sys_read(frame->ebx, (void*)frame->ecx, frame->edx);
+            break;
+            
+        case SYS_CONSOLE_WRITE:
+            frame->eax = sys_console_write((const char*)frame->ebx, frame->ecx);
+            break;
+            
+        case SYS_CONSOLE_READ:
+            frame->eax = sys_console_read((char*)frame->ebx, frame->ecx);
+            break;
+            
+        case SYS_GET_KEY:
+            frame->eax = sys_get_key();
+            break;
+            
         default:
-            f->eax = -1;
+            printf("Unknown system call: %d\n", frame->eax);
+            frame->eax = -1;
+            break;
     }
+}
+
+// System call implementations
+int sys_console_write(const char* str, size_t len) {
+    // Validate user pointer (check if in user space)
+    if ((uint32_t)str >= 0xC0000000) {
+        return -1; // Invalid pointer
+    }
+    
+    for (size_t i = 0; i < len; i++) {
+        kputchar(str[i]);
+    }
+    return len;
+}
+
+int sys_console_read(char* buf, size_t len) {
+    if ((uint32_t)buf >= 0xC0000000) {
+        return -1;
+    }
+    
+    // Simple implementation - read one line
+    size_t i = 0;
+    while (i < len - 1) {
+        keyboard_state_activate();
+        while (keyboard_state.keyboard_input_on);
+        
+        char c;
+        get_keyboard_buffer(&c);
+        
+        if (c == '\n' || c == '\r') {
+            buf[i] = '\n';
+            i++;
+            break;
+        } else if (c == '\b' && i > 0) {
+            i--;
+            handle_backspace();
+        } else if (c >= 32 && c <= 126) { // Printable
+            buf[i] = c;
+            kputchar(c);
+            i++;
+        }
+    }
+    buf[i] = '\0';
+    return i;
+}
+
+int sys_get_key(void) {
+    keyboard_state_activate();
+    while (keyboard_state.keyboard_input_on);
+    
+    char c;
+    get_keyboard_buffer(&c);
+    return c;
+}
+
+void sys_exit(int status) {
+    printf("Process exited with status %d\n", status);
+    // TODO: Implement process termination
+    while(1); // Halt for now
 }

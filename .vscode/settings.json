@@ -13,7 +13,8 @@
         "fs_test.h": "c",
         "kprintf.h": "c",
         "stdbool.h": "c",
-        "idt.h": "c"
+        "idt.h": "c",
+        "types.h": "c"
     },
     "C_Cpp.default.compilerPath": "/usr/bin/gcc",
 }

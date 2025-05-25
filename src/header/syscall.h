@@ -2,24 +2,87 @@
 #define _SYSCALL_H
 
 #include <stdint.h>
-#include <sys/types.h>
 
-#define SYS_WRITE    0
-#define SYS_READ     1
-#define SYS_OPEN     2
-#define SYS_CLOSE    3
-#define SYS_EXEC     4
-#define SYS_EXIT     5
+// System call numbers
+#define SYS_EXIT        1
+#define SYS_FORK        2
+#define SYS_READ        3
+#define SYS_WRITE       4
+#define SYS_OPEN        5
+#define SYS_CLOSE       6
+#define SYS_WAITPID     7
+#define SYS_CREAT       8
+#define SYS_LINK        9
+#define SYS_UNLINK      10
+#define SYS_EXECVE      11
+#define SYS_CHDIR       12
+#define SYS_TIME        13
+#define SYS_MKNOD       14
+#define SYS_CHMOD       15
+#define SYS_LCHOWN      16
+#define SYS_BREAK       17
+#define SYS_GETPID      20
+#define SYS_MOUNT       21
+#define SYS_UMOUNT      22
+#define SYS_SETUID      23
+#define SYS_GETUID      24
+#define SYS_ALARM       27
+#define SYS_PAUSE       29
+#define SYS_ACCESS      33
+#define SYS_NICE        34
+#define SYS_SYNC        36
+#define SYS_KILL        37
+#define SYS_MKDIR       39
+#define SYS_RMDIR       40
+#define SYS_DUP         41
+#define SYS_PIPE        42
+#define SYS_TIMES       43
+#define SYS_BRK         45
 
-// Prototypes di kernel-side
-int32_t sys_write(int fd, const void *buf, uint32_t len);
-int32_t sys_read (int fd,       void *buf, uint32_t len);
-int     sys_open (const char *path, int flags);
-int     sys_close(int fd);
-int     sys_exec (const char *path, char *const argv[]);
-void    sys_exit (int code);
+// Memory management syscalls
+#define SYS_MMAP        90
+#define SYS_MUNMAP      91
 
-// Dispatcher INT 0x80 di assembly / C
-void syscall_dispatcher(...);
+// Custom syscalls for our OS
+#define SYS_CONSOLE_WRITE  100
+#define SYS_CONSOLE_READ   101
+#define SYS_GET_KEY        102
+
+// System call handler
+void syscall_init(void);
+void syscall_handler(struct InterruptFrame* frame);
+
+// Kernel-side system call implementations
+int sys_write(int fd, const void* buf, size_t count);
+int sys_read(int fd, void* buf, size_t count);
+void sys_exit(int status);
+int sys_console_write(const char* str, size_t len);
+int sys_console_read(char* buf, size_t len);
+int sys_get_key(void);
+
+// User-side system call wrappers (for user programs)
+static inline int syscall0(int num) {
+    int ret;
+    __asm__ volatile("int $0x80" : "=a"(ret) : "a"(num));
+    return ret;
+}
+
+static inline int syscall1(int num, int arg1) {
+    int ret;
+    __asm__ volatile("int $0x80" : "=a"(ret) : "a"(num), "b"(arg1));
+    return ret;
+}
+
+static inline int syscall2(int num, int arg1, int arg2) {
+    int ret;
+    __asm__ volatile("int $0x80" : "=a"(ret) : "a"(num), "b"(arg1), "c"(arg2));
+    return ret;
+}
+
+static inline int syscall3(int num, int arg1, int arg2, int arg3) {
+    int ret;
+    __asm__ volatile("int $0x80" : "=a"(ret) : "a"(num), "b"(arg1), "c"(arg2), "d"(arg3));
+    return ret;
+}
 
 #endif

@@ -47,33 +47,33 @@ static memory_map_entry_t memory_map[] = {
 
 void launch_user_shell(void) {
     // Debug output to serial port
-    const char* debug_start = "SYSCALL TEST START\n";
+    const char* debug_start = "LAUNCHING USER SHELL\n";
     for (int i = 0; debug_start[i] != '\0'; i++) {
         while (!(inb(0x3F8 + 5) & 0x20));
         outb(0x3F8, debug_start[i]);
     }
     
-    printf("\nTesting syscall interface in kernel mode...\n");
+    printf("\nLaunching user shell process...\n");
     
-    // Test syscall interface directly
-    printf("Testing SYS_WRITE syscall...\n");
+    // Instead of testing syscalls in kernel mode, launch a real user process
+    process_launch_test();
     
-    const char* debug_write = "SYS_WRITE TEST\n";
-    for (int i = 0; debug_write[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_write[i]);
-    }
+    // If we get here, something went wrong
+    printf("ERROR: User process launch failed or returned unexpectedly\n");
     
-    // Create a fake interrupt frame to test syscall
+    // Fall back to kernel mode testing
+    printf("Falling back to kernel mode syscall testing...\n");
+    
+    // Create a fake interrupt frame to test syscall interface
     struct InterruptFrame test_frame;
     test_frame.eax = SYS_WRITE;  // syscall number
     test_frame.ebx = 1;          // stdout
-    test_frame.ecx = (uint32_t)"Hello from syscall!\n";  // buffer
-    test_frame.edx = 21;         // length
+    test_frame.ecx = (uint32_t)"Hello from kernel syscall test!\n";
+    test_frame.edx = 33;         // length
     
+    printf("Testing syscall handler in kernel mode...\n");
     syscall_handler(&test_frame);
-    
-    printf("Syscall test completed. Return value: %d\n", test_frame.eax);
+    printf("Syscall test result: %d\n", test_frame.eax);
     
     const char* debug_complete = "SYSCALL TEST COMPLETE\n";
     for (int i = 0; debug_complete[i] != '\0'; i++) {
@@ -81,10 +81,10 @@ void launch_user_shell(void) {
         outb(0x3F8, debug_complete[i]);
     }
     
-    printf("\nSyscall interface test finished. Halting for now.\n");
-    while(1) {
-        __asm__ volatile("hlt");
-    }
+    printf("\nReturning to shell...\n");
+    
+    // Instead of halting, return to allow the shell to run
+    shell_main();
 }
 
 void initialize_hardware_components(void)
@@ -470,19 +470,16 @@ void kernel_setup_gdt_test(void)
 void kernel_setup(void)
 {
     // Write directly to serial port for debugging (COM1: 0x3F8)
-    // This should work even if VGA/printf doesn't
     const char* debug_msg = "KERNEL STARTED\n";
     for (int i = 0; debug_msg[i] != '\0'; i++) {
-        // Wait for transmit ready
         while (!(inb(0x3F8 + 5) & 0x20));
-        // Send character
         outb(0x3F8, debug_msg[i]);
     }
     
     // Add direct VGA memory write for early debugging
     char *vga_memory = (char *)0xB8000;
     vga_memory[0] = 'K';
-    vga_memory[1] = 0x07; // White on black
+    vga_memory[1] = 0x07;
     vga_memory[2] = 'E';
     vga_memory[3] = 0x07;
     vga_memory[4] = 'R';
@@ -493,45 +490,19 @@ void kernel_setup(void)
     vga_memory[9] = 0x07;
     vga_memory[10] = 'L';
     vga_memory[11] = 0x07;
-    vga_memory[12] = ' ';
-    vga_memory[13] = 0x07;
-    vga_memory[14] = 'S';
-    vga_memory[15] = 0x07;
-    vga_memory[16] = 'T';
-    vga_memory[17] = 0x07;
-    vga_memory[18] = 'A';
-    vga_memory[19] = 0x07;
-    vga_memory[20] = 'R';
-    vga_memory[21] = 0x07;
-    vga_memory[22] = 'T';
-    vga_memory[23] = 0x07;
     
     // Initialize display first
     framebuffer_clear();
     clear_display();
     
-    // Test basic output
     printf("OS-2025-kudos Kernel Boot Process\n");
     printf("==================================\n");
     printf("Step 1: Display initialized\n");
     
-    // Write debug messages to serial port throughout boot process
-    const char* debug_step1 = "STEP 1: GDT\n";
-    for (int i = 0; debug_step1[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_step1[i]);
-    }
-    
-    // Initialize GDT (should already be done but let's be sure)
+    // Initialize GDT
     printf("Step 2: Setting up GDT...\n");
     load_gdt(&_gdt_gdtr);
     printf("Step 3: GDT loaded successfully\n");
-    
-    const char* debug_step2 = "STEP 2: IDT\n";
-    for (int i = 0; debug_step2[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_step2[i]);
-    }
     
     // Initialize IDT for interrupts
     printf("Step 4: Setting up IDT...\n");
@@ -540,13 +511,7 @@ void kernel_setup(void)
     activate_keyboard_interrupt();
     printf("Step 5: IDT and interrupts initialized\n");
     
-    const char* debug_step3 = "STEP 3: MEMORY\n";
-    for (int i = 0; debug_step3[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_step3[i]);
-    }
-    
-    // Initialize memory management
+    // CRITICAL: Initialize memory management FIRST before anything that needs memory allocation
     printf("Step 6: Initializing memory management...\n");
     if (!mem_ready) {
         memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
@@ -554,37 +519,43 @@ void kernel_setup(void)
     }
     printf("Step 7: Memory management ready\n");
     
-    const char* debug_step4 = "STEP 4: PROCESS\n";
-    for (int i = 0; debug_step4[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_step4[i]);
+    // Debug: Check memory status
+    printf("Memory status check:\n");
+    printf("  Total memory: %llu MB\n", memory_get_total() / (1024*1024));
+    printf("  Free memory:  %llu MB\n", memory_get_free() / (1024*1024));
+    printf("  Used memory:  %llu MB\n", memory_get_used() / (1024*1024));
+    
+    // Test a small allocation to make sure memory works
+    printf("Testing memory allocation...\n");
+    void* test_alloc = memory_alloc(4096);
+    if (test_alloc) {
+        printf("  Test allocation successful at 0x%x\n", (uint32_t)test_alloc);
+        memory_free(test_alloc);
+        printf("  Test deallocation successful\n");
+    } else {
+        printf("  ERROR: Test allocation failed!\n");
+        printf("  Cannot continue without working memory allocation\n");
+        while(1) __asm__ volatile("hlt");
     }
     
-    // Initialize process management
-    printf("Step 8: Initializing process management...\n");
+    // NOW initialize paging (after memory is confirmed working)
+    printf("Step 8: Initializing paging...\n");
+    paging_init();
+    printf("Step 9: Paging enabled\n");
+    
+    // Initialize process management (after paging)
+    printf("Step 10: Initializing process management...\n");
     process_init();
-    printf("Step 9: Process management ready\n");
-    
-    const char* debug_step5 = "STEP 5: SYSCALL\n";
-    for (int i = 0; debug_step5[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_step5[i]);
-    }
+    printf("Step 11: Process management ready\n");
     
     // Initialize syscall interface
-    printf("Step 10: Initializing syscall interface...\n");
+    printf("Step 12: Initializing syscall interface...\n");
     syscall_init();
-    printf("Step 11: Syscall interface ready\n");
+    printf("Step 13: Syscall interface ready\n");
     
     printf("\n=== KERNEL BOOT SUCCESSFUL ===\n");
     
-    const char* debug_logo = "DISPLAYING LOGO\n";
-    for (int i = 0; debug_logo[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_logo[i]);
-    }
-    
-    // Clear screen and display the fancy ASCII logo
+    // Clear screen and display logo
     framebuffer_clear();
     clear_display();
     
@@ -613,21 +584,9 @@ void kernel_setup(void)
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);
     __asm__ volatile("sti");
 
-    const char* debug_wait = "WAITING FOR KEYPRESS\n";
-    for (int i = 0; debug_wait[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_wait[i]);
-    }
-
-    // Wait for a keypress (logo_display_active will be changed by keyboard interrupt)
+    // Wait for a keypress
     while (logo_display_active) {
         __asm__ volatile("hlt");
-    }
-
-    const char* debug_syscall = "STARTING SYSCALL TESTS\n";
-    for (int i = 0; debug_syscall[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_syscall[i]);
     }
     
     // Clear screen and start syscall testing

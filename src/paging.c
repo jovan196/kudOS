@@ -4,6 +4,7 @@
 #include "header/interrupt.h"
 #include "header/stdlib/string.h"
 #include "header/cpu/idt.h"
+#include "header/process.h" // Add this include for current_process
 
 // Kernel virtual base address (higher half kernel at 3GB)
 #define KERNEL_VIRTUAL_BASE 0xC0000000
@@ -62,14 +63,25 @@ void paging_map_page(page_directory_t* dir, uint32_t virtual_addr,
     if (!(pd_entry & PAGE_PRESENT)) {
         // Allocate new page table
         table = (page_table_t*)memory_alloc(sizeof(page_table_t));
+        if (!table) {
+            printf("Failed to allocate page table for virtual addr 0x%x\n", virtual_addr);
+            return;
+        }
         memset(table, 0, sizeof(page_table_t));
         
-        // Set page directory entry
-        dir->entries[vaddr.directory] = ((uint32_t)table & PAGE_ALIGN_MASK) | 
-                                       PAGE_PRESENT | PAGE_WRITABLE | (flags & PAGE_USER);
+        // Convert virtual address of page table to physical
+        uint32_t table_phys = ((uint32_t)table - KERNEL_VIRTUAL_BASE);
+        
+        // Set page directory entry with USER flag if this is a user page
+        uint32_t pd_flags = PAGE_PRESENT | PAGE_WRITABLE;
+        if (flags & PAGE_USER) {
+            pd_flags |= PAGE_USER;
+        }
+        dir->entries[vaddr.directory] = (table_phys & PAGE_ALIGN_MASK) | pd_flags;
     } else {
-        // Get existing page table
-        table = (page_table_t*)(pd_entry & PAGE_ALIGN_MASK);
+        // Get existing page table (convert back to virtual address)
+        uint32_t table_phys = pd_entry & PAGE_ALIGN_MASK;
+        table = (page_table_t*)(table_phys + KERNEL_VIRTUAL_BASE);
     }
     
     // Set page table entry
@@ -84,9 +96,45 @@ void paging_unmap_page(page_directory_t* dir, uint32_t virtual_addr) {
     virtual_address_t vaddr = { .value = virtual_addr };
     uint32_t pd_entry = dir->entries[vaddr.directory];
     if (!(pd_entry & PAGE_PRESENT)) return;
-    page_table_t* table = (page_table_t*)(pd_entry & PAGE_ALIGN_MASK);
+    
+    uint32_t table_phys = pd_entry & PAGE_ALIGN_MASK;
+    page_table_t* table = (page_table_t*)(table_phys + KERNEL_VIRTUAL_BASE);
     table->entries[vaddr.table] = 0;
     paging_flush_tlb_entry(virtual_addr);
+}
+
+// Allocate and map user pages for a process
+int paging_map_user_pages(page_directory_t* dir, uint32_t virtual_start, 
+                         uint32_t size, uint32_t flags) {
+    printf("Mapping user pages: vaddr=0x%x, size=0x%x, flags=0x%x\n", 
+           virtual_start, size, flags);
+    
+    uint32_t pages_needed = (size + PAGE_SIZE - 1) / PAGE_SIZE;
+    
+    for (uint32_t i = 0; i < pages_needed; i++) {
+        uint32_t virtual_addr = virtual_start + (i * PAGE_SIZE);
+        
+        // Allocate a physical page
+        void* phys_page = memory_alloc(PAGE_SIZE);
+        if (!phys_page) {
+            printf("Failed to allocate physical page %u for user mapping\n", i);
+            return -1;
+        }
+        
+        // Convert virtual address to physical
+        uint32_t physical_addr = (uint32_t)phys_page - KERNEL_VIRTUAL_BASE;
+        
+        // Clear the page
+        memset(phys_page, 0, PAGE_SIZE);
+        
+        // Map the page
+        paging_map_page(dir, virtual_addr, physical_addr, flags);
+        
+        printf("  Mapped page %u: vaddr=0x%x -> paddr=0x%x\n", 
+               i, virtual_addr, physical_addr);
+    }
+    
+    return 0;
 }
 
 // Initialize paging for kernel
@@ -95,7 +143,13 @@ void paging_init(void) {
     
     // Allocate kernel page directory
     kernel_page_directory = (page_directory_t*)memory_alloc(sizeof(page_directory_t));
+    if (!kernel_page_directory) {
+        printf("PANIC: Failed to allocate kernel page directory\n");
+        while(1);
+    }
     memset(kernel_page_directory, 0, sizeof(page_directory_t));
+    
+    printf("Kernel page directory allocated at 0x%x\n", (uint32_t)kernel_page_directory);
     
     // Identity map first 8MB for kernel init (0x000000 - 0x800000)
     // This ensures smooth transition when enabling paging
@@ -112,12 +166,13 @@ void paging_init(void) {
                        0x100000 + i,
                        PAGE_PRESENT | PAGE_WRITABLE);
     }
+    
+    // Map kernel heap area (16MB)
     for (uint32_t off = 0; off < 0x01000000; off += PAGE_SIZE) {
-    paging_map_page(kernel_page_directory,
-                    KERNEL_HEAP_BASE + off,
-                    /* fisik arbitrary, akan di-ganti saat alloc  */
-                    0,                       /* placeholder */
-                    PAGE_PRESENT | PAGE_WRITABLE);
+        paging_map_page(kernel_page_directory,
+                        KERNEL_HEAP_BASE + off,
+                        0x100000 + off, // Use physical memory starting from 1MB
+                        PAGE_PRESENT | PAGE_WRITABLE);
     }
     
     // Map VGA buffer (identity and higher half)
@@ -136,9 +191,31 @@ void paging_init(void) {
     paging_enable();
     
     printf("Paging enabled with higher-half kernel mapping\n");
+}
+
+// Get physical address from virtual address
+uint32_t paging_get_physical_addr(page_directory_t* dir, uint32_t virtual_addr) {
+    virtual_address_t vaddr = { .value = virtual_addr };
     
-    // After paging is enabled, we should jump to higher half
-    // This requires updating kernel code to use higher addresses
+    uint32_t pd_entry = dir->entries[vaddr.directory];
+    if (!(pd_entry & PAGE_PRESENT)) {
+        return 0; // Page not present
+    }
+    
+    uint32_t table_phys = pd_entry & PAGE_ALIGN_MASK;
+    page_table_t* table = (page_table_t*)(table_phys + KERNEL_VIRTUAL_BASE);
+    
+    uint32_t pt_entry = table->entries[vaddr.table];
+    if (!(pt_entry & PAGE_PRESENT)) {
+        return 0; // Page not present
+    }
+    
+    return (pt_entry & PAGE_ALIGN_MASK) + (virtual_addr & 0xFFF);
+}
+
+// Check if a virtual address is mapped
+bool paging_is_mapped(page_directory_t* dir, uint32_t virtual_addr) {
+    return paging_get_physical_addr(dir, virtual_addr) != 0;
 }
 
 // Page fault handler
@@ -163,8 +240,25 @@ void page_fault_handler(struct InterruptFrame* frame) {
            reserved ? "reserved" : "",
            fetch ? "instruction-fetch" : "");
     printf("EIP: 0x%x\n", frame->eip);
+    printf("ESP: 0x%x\n", frame->esp);
+    printf("Current process: %s\n", current_process ? current_process->name : "none");
     
-    // For now, panic
-    printf("System halted.\n");
-    while(1);
+    // Try to handle some common page faults
+    if (!present && user) {
+        printf("User page fault - attempting to handle...\n");
+        
+        // Check if this is in user address space
+        if (faulting_address >= USER_VIRTUAL_BASE && faulting_address < USER_STACK_BASE) {
+            printf("Faulting address is in user space, but page not mapped\n");
+        } else if (faulting_address >= USER_STACK_BASE && faulting_address < KERNEL_VIRTUAL_BASE) {
+            printf("Faulting address is in user stack area\n");
+        }
+    }
+    
+    // For now, panic on unhandled page faults
+    printf("Unhandled page fault - system halted.\n");
+    while(1) {
+        __asm__ volatile("hlt");
+    }
 }
+

@@ -10,6 +10,12 @@
 #define PAGE_ALIGN_MASK     0xFFFFF000
 #define KERNEL_HEAP_BASE    0xC1000000
 
+// User space memory layout constants
+#define USER_VIRTUAL_BASE   0x08048000  // Standard user program base
+#define USER_STACK_BASE     0xBFFFE000  // User stack base (just below 3GB)
+#define USER_STACK_SIZE     0x2000      // 8KB user stack
+#define USER_HEAP_BASE      0x10000000  // User heap base
+
 // Page directory/table entry flags
 #define PAGE_PRESENT        0x001   // Page present in memory
 #define PAGE_WRITABLE       0x002   // Page is writable
@@ -48,7 +54,7 @@ typedef union {
 extern page_directory_t* kernel_page_directory;
 extern page_directory_t* current_page_directory;
 
-// Paging functions
+// Basic paging functions
 void paging_init(void);
 void paging_enable(void);
 void paging_switch_directory(page_directory_t* dir);
@@ -59,10 +65,15 @@ void paging_unmap_page(page_directory_t* dir, uint32_t virtual_addr);
 uint32_t paging_get_physical_address(page_directory_t* dir, uint32_t virtual_addr);
 void paging_flush_tlb_entry(uint32_t virtual_addr);
 
+// Enhanced paging functions for user space
+int paging_map_user_pages(page_directory_t* dir, uint32_t virtual_start, 
+                         uint32_t size, uint32_t flags);
+uint32_t paging_get_physical_addr(page_directory_t* dir, uint32_t virtual_addr);
+bool paging_is_mapped(page_directory_t* dir, uint32_t virtual_addr);
+
 // Page fault handler
 struct InterruptFrame;
 void page_fault_handler(struct InterruptFrame *frame);
 void page_fault_handler_asm(void);
-
 
 #endif

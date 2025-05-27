@@ -57,6 +57,7 @@ void schedule(void);
 
 // Load and execute user program
 int process_load_elf(process_t* proc, void* elf_data);
+int process_launch_user(process_t* proc);
 void process_jump_to_usermode(uint32_t entry_point, uint32_t user_stack);
 
 #endif

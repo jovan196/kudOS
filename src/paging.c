@@ -89,6 +89,29 @@ void paging_unmap_page(page_directory_t* dir, uint32_t virtual_addr) {
     paging_flush_tlb_entry(virtual_addr);
 }
 
+// Get physical address from virtual address
+uint32_t paging_get_physical_address(page_directory_t* dir, uint32_t virtual_addr) {
+    virtual_address_t vaddr = { .value = virtual_addr };
+    
+    // Check if page directory entry exists
+    uint32_t pd_entry = dir->entries[vaddr.directory];
+    if (!(pd_entry & PAGE_PRESENT)) {
+        return 0; // Page not mapped
+    }
+    
+    // Get page table
+    page_table_t* table = (page_table_t*)(pd_entry & PAGE_ALIGN_MASK);
+    
+    // Check if page table entry exists
+    uint32_t pt_entry = table->entries[vaddr.table];
+    if (!(pt_entry & PAGE_PRESENT)) {
+        return 0; // Page not mapped
+    }
+    
+    // Return physical address
+    return (pt_entry & PAGE_ALIGN_MASK) | vaddr.offset;
+}
+
 // Initialize paging for kernel
 void paging_init(void) {
     printf("Initializing paging subsystem...\n");
@@ -112,12 +135,13 @@ void paging_init(void) {
                        0x100000 + i,
                        PAGE_PRESENT | PAGE_WRITABLE);
     }
+    
+    // Map kernel heap area with placeholder pages
     for (uint32_t off = 0; off < 0x01000000; off += PAGE_SIZE) {
-    paging_map_page(kernel_page_directory,
-                    KERNEL_HEAP_BASE + off,
-                    /* fisik arbitrary, akan di-ganti saat alloc  */
-                    0,                       /* placeholder */
-                    PAGE_PRESENT | PAGE_WRITABLE);
+        paging_map_page(kernel_page_directory,
+                        KERNEL_HEAP_BASE + off,
+                        0,  // placeholder physical address
+                        PAGE_PRESENT | PAGE_WRITABLE);
     }
     
     // Map VGA buffer (identity and higher half)

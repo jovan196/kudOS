@@ -46,45 +46,35 @@ static memory_map_entry_t memory_map[] = {
 };
 
 void launch_user_shell(void) {
-    // Debug output to serial port
-    const char* debug_start = "SYSCALL TEST START\n";
-    for (int i = 0; debug_start[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_start[i]);
+    printf("\nInitializing process management...\n");
+    process_init();
+    
+    printf("Initializing syscall interface...\n");
+    syscall_init();
+    
+    printf("Creating user shell process...\n");
+    process_t* shell_proc = process_create("user_shell");
+    if (!shell_proc) {
+        printf("Failed to create shell process!\n");
+        while(1) __asm__ volatile("hlt");
     }
     
-    printf("\nTesting syscall interface in kernel mode...\n");
-    
-    // Test syscall interface directly
-    printf("Testing SYS_WRITE syscall...\n");
-    
-    const char* debug_write = "SYS_WRITE TEST\n";
-    for (int i = 0; debug_write[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_write[i]);
+    printf("Loading user shell ELF binary...\n");
+    // Load the embedded shell binary
+    if (process_load_elf(shell_proc, (void*)shell_user_elf) != 0) {
+        printf("Failed to load user shell ELF!\n");
+        while(1) __asm__ volatile("hlt");
     }
     
-    // Create a fake interrupt frame to test syscall
-    struct InterruptFrame test_frame;
-    test_frame.eax = SYS_WRITE;  // syscall number
-    test_frame.ebx = 1;          // stdout
-    test_frame.ecx = (uint32_t)"Hello from syscall!\n";  // buffer
-    test_frame.edx = 21;         // length
+    printf("Launching user shell in Ring 3...\n");
+    printf("=== SWITCHING TO USER MODE ===\n\n");
     
-    syscall_handler(&test_frame);
+    // Launch the user process
+    process_launch_user(shell_proc);
     
-    printf("Syscall test completed. Return value: %d\n", test_frame.eax);
-    
-    const char* debug_complete = "SYSCALL TEST COMPLETE\n";
-    for (int i = 0; debug_complete[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
-        outb(0x3F8, debug_complete[i]);
-    }
-    
-    printf("\nSyscall interface test finished. Halting for now.\n");
-    while(1) {
-        __asm__ volatile("hlt");
-    }
+    // Should not reach here
+    printf("ERROR: Returned from user mode!\n");
+    while(1) __asm__ volatile("hlt");
 }
 
 void initialize_hardware_components(void)

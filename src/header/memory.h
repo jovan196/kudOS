@@ -29,5 +29,5 @@ uint64_t memory_get_free();
 
 // For debugging
 void memory_dump_stats();
-
+extern bool mem_ready;
 #endif

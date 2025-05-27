@@ -18,6 +18,8 @@
 #define PIC_ACK 0x20
 #define PIC_DISABLE_ALL_MASK 0xFF
 
+#define IRQ_KEYBOARD 1
+
 struct InterruptFrame {
     uint32_t gs, fs, es, ds;
     uint32_t edi, esi, ebp, esp, ebx, edx, ecx, eax;
@@ -28,7 +30,10 @@ struct InterruptFrame {
 void pic_ack(uint8_t irq);
 void pic_remap(void);
 void activate_keyboard_interrupt(void);
+void activate_timer_interrupt(void);
+void setup_pit_timer(uint32_t frequency);
 void main_interrupt_handler(struct InterruptFrame frame);
+void timer_interrupt_handler(void);
 
 #endif
 

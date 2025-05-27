@@ -4,6 +4,7 @@ global keyboard_isr_asm  ; keyboard interrupt handler
 global page_fault_handler_asm ; page fault handler
 global syscall_entry ; system call handler
 global syscall_handler_asm ; system call handler assembly wrapper
+global timer_interrupt_handler_asm ; timer interrupt handler assembly wrapper
 
 extern kernel_setup ; kernel
 extern _gdt_gdtr
@@ -12,6 +13,7 @@ extern paging_init
 extern keyboard_isr ; C keyboard handler
 extern page_fault_handler
 extern syscall_handler
+extern timer_interrupt_handler ; Timer interrupt handler
 
 KERNEL_STACK_SIZE equ 4096           ; size of stack in bytes
 MAGIC_NUMBER      equ 0x1BADB002     ; define the magic number constant
@@ -117,6 +119,26 @@ syscall_handler_asm:
     pop es
     pop ds
     add esp, 8        ; Skip int_number and error_code
+    iret
+
+; Timer interrupt handler (IRQ 0)
+timer_interrupt_handler_asm:
+    pusha              ; Save all general purpose registers
+    push ds
+    push es
+    
+    ; Load kernel data segment
+    mov ax, 0x10       ; Kernel data segment selector
+    mov ds, ax
+    mov es, ax
+    
+    ; Call C handler
+    call timer_interrupt_handler
+    
+    ; Restore registers
+    pop es
+    pop ds
+    popa
     iret
 
 syscall_entry:

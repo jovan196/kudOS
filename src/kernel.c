@@ -21,6 +21,8 @@
 #include "header/process.h"
 #include "header/syscall.h"
 #include "header/port.h"
+#include "header/mutex.h"  // Add mutex header
+#include "header/scheduler.h"  // Add scheduler header
 
 // Include embedded user shell binary
 #include "user/shell_user_binary.h"
@@ -530,6 +532,11 @@ void kernel_setup(void)
     activate_keyboard_interrupt();
     printf("Step 5: IDT and interrupts initialized\n");
     
+    // Initialize keyboard mutex before enabling interrupts
+    printf("Step 5.5: Initializing keyboard mutex...\n");
+    mutex_init(&keyboard_mutex, "keyboard");
+    printf("Step 5.5: Keyboard mutex initialized\n");
+    
     const char* debug_step3 = "STEP 3: MEMORY\n";
     for (int i = 0; debug_step3[i] != '\0'; i++) {
         while (!(inb(0x3F8 + 5) & 0x20));
@@ -554,6 +561,11 @@ void kernel_setup(void)
     printf("Step 8: Initializing process management...\n");
     process_init();
     printf("Step 9: Process management ready\n");
+    
+    // Initialize scheduler
+    printf("Step 9.5: Initializing scheduler...\n");
+    scheduler_init();
+    printf("Step 9.5: Scheduler ready\n");
     
     const char* debug_step5 = "STEP 5: SYSCALL\n";
     for (int i = 0; debug_step5[i] != '\0'; i++) {

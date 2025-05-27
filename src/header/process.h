@@ -41,6 +41,11 @@ typedef struct process {
     
     // Exit status
     int exit_status;
+    
+    // Scheduler-related fields
+    uint32_t priority;        // Process priority (higher = more important)
+    uint32_t runtime;         // CPU time consumed (in ticks)
+    struct process* next;     // Next process in scheduler queue
 } process_t;
 
 // Process table

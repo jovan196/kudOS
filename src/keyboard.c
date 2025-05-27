@@ -3,6 +3,7 @@
 #include "header/framebuffer.h"
 #include "header/interrupt.h"
 #include "header/kprintf.h"  // for scroll_up, scroll_down
+#include "header/mutex.h"
 
 extern int view_offset;
 extern int is_scrolling;
@@ -64,19 +65,35 @@ static bool ext_scancode = false;
 extern int logo_display_active;
 
 // Add global keyboard driver state
-struct KeyboardDriverState keyboard_state = { .keyboard_input_on = false, .keyboard_buffer = 0 };
+struct KeyboardDriverState keyboard_state = { 
+    .keyboard_input_on = false, 
+    .keyboard_buffer = 0,
+    .buffer_ready = false
+};
+
+// Mutex for keyboard state protection
+mutex_t keyboard_mutex;
 
 // Function to activate and deactivate keyboard input buffering
 void keyboard_state_activate(void) {
+    mutex_lock(&keyboard_mutex);
     keyboard_state.keyboard_input_on = true;
+    keyboard_state.buffer_ready = false;  // Reset buffer ready flag
+    mutex_unlock(&keyboard_mutex);
 }
 
 void keyboard_state_deactivate(void) {
+    mutex_lock(&keyboard_mutex);
     keyboard_state.keyboard_input_on = false;
+    keyboard_state.buffer_ready = false;
+    mutex_unlock(&keyboard_mutex);
 }
 
 void get_keyboard_buffer(char *buf) {
+    mutex_lock(&keyboard_mutex);
     *buf = keyboard_state.keyboard_buffer;
+    keyboard_state.buffer_ready = false;  // Mark as consumed
+    mutex_unlock(&keyboard_mutex);
 }
 
 char keyboard_read_char(void) {
@@ -197,15 +214,27 @@ void keyboard_isr(void) {
             logo_display_active = 0;
             clear_display();
         }
-    } else if (keyboard_state.keyboard_input_on) {
-        // Buffering input for shell
-        if (c != 0) {
-            keyboard_state.keyboard_buffer = c;
-            keyboard_state.keyboard_input_on = false;
-        }
     } else {
-        // Normal keyboard handling (when not in logo mode and not buffering)
-        if (c != 0) {
+        // Check if we need to buffer input (use trylock in ISR to avoid blocking)
+        bool input_on;
+        if (mutex_trylock(&keyboard_mutex)) {
+            input_on = keyboard_state.keyboard_input_on;
+            
+            if (input_on && c != 0) {
+                // Buffering input for shell
+                keyboard_state.keyboard_buffer = c;
+                keyboard_state.buffer_ready = true;
+                keyboard_state.keyboard_input_on = false;  // Signal data ready
+            }
+            
+            mutex_unlock(&keyboard_mutex);
+        } else {
+            // Mutex locked, assume not buffering
+            input_on = false;
+        }
+        
+        // Normal keyboard handling (when not buffering)
+        if (!input_on && c != 0) {
             if (c == '\b') {
                 handle_backspace();
             } else {

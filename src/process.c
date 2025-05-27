@@ -4,6 +4,7 @@
 #include "header/cpu/gdt.h"
 #include "header/kprintf.h"
 #include "header/stdlib/string.h"
+#include "header/scheduler.h"
 #include <string.h>
 
 
@@ -61,6 +62,11 @@ process_t* process_create(const char* name) {
     proc->state = PROCESS_READY;
     strncpy(proc->name, name, 31);
     proc->name[31] = '\0';
+    
+    // Initialize scheduler fields
+    proc->priority = 10;  // Default priority
+    proc->runtime = 0;
+    proc->next = NULL;
    
     // Create page directory for process
     proc->page_directory = paging_create_directory();
@@ -257,10 +263,14 @@ int process_launch_user(process_t* proc) {
     current_process = proc;
     proc->state = PROCESS_RUNNING;
     
+    // Add process to scheduler (it will be scheduled when the timer fires)
+    // For the initial process, we start it directly and let the scheduler 
+    // take over on the first timer interrupt
+    
     // Switch to process page directory
     paging_switch_directory(proc->page_directory);
     
-    // Jump to user mode
+    // Jump to user mode - scheduler will take over via timer interrupts
     uint32_t user_stack = USER_STACK_TOP - 16; // Leave some space at top
     process_jump_to_usermode(proc->eip, user_stack);
     

@@ -1,6 +1,7 @@
 #include "header/interrupt.h"
 #include "header/portio.h"
 #include "header/keyboard.h"
+#include "header/scheduler.h"
 
 
 void pic_ack(uint8_t irq) {
@@ -37,8 +38,40 @@ void activate_keyboard_interrupt(void) {
     out(PIC1_DATA, in(PIC1_DATA) & 0xFD);
 }
 
+void activate_timer_interrupt(void) {
+    // Enable timer interrupt (IRQ 0) by clearing bit 0 in PIC1 mask
+    out(PIC1_DATA, in(PIC1_DATA) & 0xFE);
+}
+
+void setup_pit_timer(uint32_t frequency) {
+    // PIT operates at 1.193182 MHz
+    uint32_t divisor = 1193182 / frequency;
+    
+    // Send command byte to PIT: Channel 0, both bytes, mode 2 (rate generator), binary
+    out(0x43, 0x36);
+    
+    // Send frequency divisor (low byte then high byte)
+    out(0x40, divisor & 0xFF);
+    out(0x40, (divisor >> 8) & 0xFF);
+}
+
+// Timer interrupt handler for scheduler preemption
+void timer_interrupt_handler(void) {
+    // Acknowledge the timer interrupt (IRQ 0)
+    pic_ack(0);
+    
+    // Call the scheduler tick function if scheduler is enabled
+    extern volatile bool scheduler_enabled;
+    if (scheduler_enabled) {
+        scheduler_timer_tick();
+    }
+}
+
 void main_interrupt_handler(struct InterruptFrame frame) {
     switch (frame.int_number) {
+        case 0x20:
+            timer_interrupt_handler();  // handler untuk timer interrupt (IRQ 0)
+            break;
         case 0x21:
             keyboard_isr();  // handler untuk keyboard interrupt
             break;

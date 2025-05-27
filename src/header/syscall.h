@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>  // Add for bool type
 
 // System call numbers
 #define SYS_EXIT        1
@@ -48,11 +49,16 @@
 #define SYS_CONSOLE_WRITE  100
 #define SYS_CONSOLE_READ   101
 #define SYS_GET_KEY        102
+#define SYS_YIELD         103  // Process voluntarily yields CPU
+#define SYS_GETPID_EXT    104  // Extended getpid with more info
 
 // System call handler
 struct InterruptFrame;
 void syscall_init(void);
 void syscall_handler(struct InterruptFrame* frame);
+
+// Syscall debugging functions
+void syscall_set_debug(bool enable);
 
 // Kernel-side system call implementations
 int sys_write(int fd, const void* buf, size_t count);
@@ -61,6 +67,8 @@ void sys_exit(int status);
 int sys_console_write(const char* str, size_t len);
 int sys_console_read(char* buf, size_t len);
 int sys_get_key(void);
+int sys_yield(void);           // Yield CPU to other processes
+uint32_t sys_getpid_ext(void); // Extended process info
 
 // User-side system call wrappers (for user programs)
 static inline int syscall0(int num) {

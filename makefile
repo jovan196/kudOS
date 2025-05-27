@@ -93,26 +93,26 @@ all: disk build
 
 # Run under QEMU (headless mode)
 run: all
-	@qemu-system-i386 -display sdl \
+	@qemu-system-i386 \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
 
 # Run with GDB debugging support
 debug-gdb: all
-	@qemu-system-i386 -display sdl -s -S \
+	@qemu-system-i386 -s -S \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
 
 # Run and test the ASCII logo
 test-logo: all
-	@timeout 15s qemu-system-i386 -display sdl \
+	@timeout 15s qemu-system-i386 \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso || true
 	@echo "Logo test completed!"
 
 # Run with debug output to file
 debug: all
-	@qemu-system-i386 -display sdl -serial file:$(OUTPUT_FOLDER)/debug_output.txt \
+	@qemu-system-i386 -serial file:$(OUTPUT_FOLDER)/debug_output.txt \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso &
 	@echo "QEMU started with debug capture. Check $(OUTPUT_FOLDER)/debug_output.txt"

@@ -177,7 +177,7 @@ void scroll_up(void) {
             }
         }
         // Show the full captured screen by setting view_offset to screen height
-        view_offset = VGA_HEIGHT;
+        view_offset = 1;
     } 
     else if (view_offset < scroll_count) {
         view_offset++;

@@ -8,6 +8,10 @@ SOURCE_FOLDER = src
 OUTPUT_FOLDER = bin
 ISO_NAME      = OS2025
 
+# Userspace Shell Directories
+USER_DIR        := src/user
+USER_BUILD_SH   := $(USER_DIR)/build_user.sh
+
 # Compiler Flags
 WARNING_CFLAG = -Wall -Wextra -Werror
 DEBUG_CFLAG   = -fshort-wchar -g
@@ -67,6 +71,11 @@ $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/filesystem/%.c
 	@mkdir -p $(OUTPUT_FOLDER)
 	@$(CC) $(CFLAGS) -c $< -o $@
 
+build_user:
+	@chmod +x $(USER_BUILD_SH)
+	@echo "Building user‐mode shell…"
+	@$(SHELL) -ec "cd $(USER_DIR) && ./build_user.sh"
+
 # Build kernel
 kernel: $(OBJ)
 	@echo "Linking kernel ELF"
@@ -89,7 +98,7 @@ disk:
 	@qemu-img create -f raw $(OUTPUT_FOLDER)/$(DISK_NAME).bin 4M
 
 # Aggregate targets
-build: kernel iso
+build: build_user kernel iso
 all: disk build
 
 # Run under QEMU (headless mode)

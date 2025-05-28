@@ -44,6 +44,7 @@ OBJ = \
 	$(OUTPUT_FOLDER)/paging.o \
 	$(OUTPUT_FOLDER)/process.o \
 	$(OUTPUT_FOLDER)/syscall.o \
+	$(OUTPUT_FOLDER)/physmem.o \
 
 # Pattern rules
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c

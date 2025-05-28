@@ -45,8 +45,8 @@ loader:                                        ; the loader label (defined as en
     add  esp, 4
 
     ; ==== tahap 1 : inisialisasi paging (masih intr OFF) ====
-    extern paging_init
-    call paging_init
+    ;extern paging_init
+    ;call paging_init
 
     ; ==== tahap 2 : lanjut booting kernel ====
     call kernel_setup

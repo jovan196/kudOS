@@ -30,6 +30,7 @@ typedef struct process {
     
     // Memory management
     page_directory_t* page_directory;
+    uint32_t pd_phys_base;
     uint32_t brk;      // Program break (heap end)
     
     // Kernel stack for this process

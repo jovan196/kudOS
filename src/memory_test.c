@@ -37,7 +37,7 @@ void test_memory_volatility(void) {
     size_t alloc_size = 4096;
     printf("\nTrying to allocate %u bytes...\n", (uint32_t)alloc_size);
     
-    void* test_ptr = memory_alloc(alloc_size);
+    void* test_ptr = kmalloc(alloc_size);
     if (!test_ptr) {
         printf("Initial 4KB allocation failed - memory system may be broken\n");
         return;
@@ -63,14 +63,14 @@ void test_memory_volatility(void) {
     }
     
     // Free test allocation
-    memory_free(test_ptr);
+    kfree(test_ptr);
     printf("Basic allocation test passed\n");
     
     // Try the full test
     alloc_size = ((sizeof(test_data_t) + 4095) / 4096) * 4096;
     printf("\nAllocating main test buffer (%u bytes)...\n", (uint32_t)alloc_size);
     
-    test_data_t* volatile_mem = (test_data_t*)memory_alloc(alloc_size);
+    test_data_t* volatile_mem = (test_data_t*)kmalloc(alloc_size);
     if (!volatile_mem) {
         printf("Failed to allocate volatile memory\n");
         return;
@@ -126,7 +126,7 @@ void test_memory_volatility(void) {
     
     if (!data_valid) {
         printf("Memory corruption detected - skipping disk write\n");
-        memory_free(volatile_mem);
+        kfree(volatile_mem);
         return;
     }
     
@@ -141,7 +141,7 @@ void test_memory_volatility(void) {
     // Careful copy of test data
     if (sizeof(test_data_t) > sizeof(buffer.buf)) {
         printf("Error: Test data too large for disk buffer\n");
-        memory_free(volatile_mem);
+        kfree(volatile_mem);
         return;
     }
     
@@ -152,7 +152,7 @@ void test_memory_volatility(void) {
     test_data_t* verify = (test_data_t*)buffer.buf;
     if (verify->magic != 0xDEADBEEF) {
         printf("Error: Buffer corrupted before disk write\n");
-        memory_free(volatile_mem);
+        kfree(volatile_mem);
         return;
     }
     
@@ -179,20 +179,20 @@ void test_memory_volatility(void) {
     
     // Clean up
     printf("\nFreeing test memory...\n");
-    memory_free(volatile_mem);
+    kfree(volatile_mem);
 }
 
 void test_dma_transfer(void) {
     printf("\n=== Testing DMA Transfer ===\n");
     
     // Allocate source and destination buffers
-    void* src = memory_alloc(1024);
-    void* dst = memory_alloc(1024);
+    void* src = kmalloc(1024);
+    void* dst = kmalloc(1024);
     
     if (!src || !dst) {
         printf("Failed to allocate memory for DMA test\n");
-        if (src) memory_free(src);
-        if (dst) memory_free(dst);
+        if (src) kfree(src);
+        if (dst) kfree(dst);
         return;
     }
     
@@ -244,8 +244,8 @@ void test_dma_transfer(void) {
            success ? "SUCCESS" : "FAILED");
     
     // Clean up
-    memory_free(src);
-    memory_free(dst);
+    kfree(src);
+    kfree(dst);
 }
 
 void run_memory_tests(void) {

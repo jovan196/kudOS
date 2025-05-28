@@ -1,5 +1,6 @@
 #include "header/paging.h"
 #include "header/memory.h"
+#include "header/physmem.h"
 #include "header/kprintf.h"
 #include "header/interrupt.h"
 #include "header/stdlib/string.h"
@@ -12,6 +13,8 @@
 page_directory_t* kernel_page_directory = NULL;
 page_directory_t* current_page_directory = NULL;
 
+uint32_t default_pd_phys;
+
 // Enable paging by setting CR0.PG bit
 void paging_enable(void) {
     uint32_t cr0;
@@ -21,9 +24,15 @@ void paging_enable(void) {
 }
 
 // Switch page directory by loading CR3
-void paging_switch_directory(page_directory_t* dir) {
-    current_page_directory = dir;
-    __asm__ volatile("mov %0, %%cr3" : : "r"((uint32_t)dir));
+// void paging_switch_directory(page_directory_t* dir) {
+//     current_page_directory = dir;
+//     __asm__ volatile("mov %0, %%cr3" : : "r"((uint32_t)dir));
+// }
+
+// Switch page directory: CR3 ← physical_base. Virtual pointer tidak diubah di sini.
+void paging_switch_physical(uint32_t phys_base) {
+    current_page_directory = (page_directory_t*)((uint32_t)phys_base);
+    __asm__ volatile("mov %0, %%cr3" : : "r"(phys_base));
 }
 
 // Flush single TLB entry
@@ -32,12 +41,16 @@ void paging_flush_tlb_entry(uint32_t virtual_addr) {
 }
 
 // Create a new page directory (for processes)
-page_directory_t* paging_create_directory(void) {
-    // Allocate aligned page for directory
-    page_directory_t* dir = (page_directory_t*)memory_alloc(sizeof(page_directory_t));
-    if (!dir) return NULL;
-    
-    // Clear all entries
+page_directory_t* paging_create_directory(uint32_t *out_phys_base) {
+    if (!out_phys_base) return NULL;
+    // 1) Alokasi frame fisik untuk PD
+    int32_t frame = (int32_t)frame_alloc();
+    if (frame < 0) return NULL;
+    uint32_t phys = (uint32_t)frame << 12;
+    *out_phys_base = phys;
+
+    // 2) Virtual mapping: frame tersebut sudah identity‐mapped di kernel init
+    page_directory_t* dir = (page_directory_t*)phys;
     memset(dir, 0, sizeof(page_directory_t));
     
     // Copy kernel mappings (upper 1GB) from kernel directory
@@ -45,6 +58,7 @@ page_directory_t* paging_create_directory(void) {
     for (int i = 768; i < 1024; i++) { // Entries 768-1023 map 3GB-4GB
         dir->entries[i] = kernel_page_directory->entries[i];
     }
+    printf("New PD at phys=0x%x, virt=0x%x\n", phys, (uint32_t)dir);
     
     return dir;
 }
@@ -60,8 +74,9 @@ void paging_map_page(page_directory_t* dir, uint32_t virtual_addr,
     
     // Check if page table exists
     if (!(pd_entry & PAGE_PRESENT)) {
-        // Allocate new page table
-        table = (page_table_t*)memory_alloc(sizeof(page_table_t));
+        /* Buat page-table baru dari frame allocator */
+        uint32_t frame = frame_alloc();
+        table = (page_table_t*)(frame << 12);
         memset(table, 0, sizeof(page_table_t));
         
         // Set page directory entry
@@ -116,9 +131,12 @@ uint32_t paging_get_physical_address(page_directory_t* dir, uint32_t virtual_add
 void paging_init(void) {
     printf("Initializing paging subsystem...\n");
     
-    // Allocate kernel page directory
-    kernel_page_directory = (page_directory_t*)memory_alloc(sizeof(page_directory_t));
-    memset(kernel_page_directory, 0, sizeof(page_directory_t));
+    // Allocate kernel page directory (physical frame → phys_pd)
+    uint32_t frame  = frame_alloc();
+    uint32_t phys_pd = frame << 12;
+    default_pd_phys = phys_pd; // Save physical base for later use
+    kernel_page_directory = (page_directory_t*)phys_pd;
+    memset(kernel_page_directory, 0, sizeof(*kernel_page_directory));
     
     // Identity map first 8MB for kernel init (0x000000 - 0x800000)
     // This ensures smooth transition when enabling paging
@@ -153,8 +171,8 @@ void paging_init(void) {
     // Set up page fault handler
     set_interrupt_gate(14, page_fault_handler_asm, 0);
     
-    // Load page directory
-    paging_switch_directory(kernel_page_directory);
+    // Load page directory (pakai physical base yang disimpan)
+    paging_switch_physical(default_pd_phys);
     
     // Enable paging
     paging_enable();

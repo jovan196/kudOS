@@ -208,7 +208,7 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
     
     // For small dumps, verify directly
     if (header.memory_size <= 1024*1024) { // 1MB max for direct verification
-        buffer = (uint8_t*)memory_alloc(header.memory_size);
+        buffer = (uint8_t*)kmalloc(header.memory_size);
         if (!buffer) {
             printf("Forensic verify: Failed to allocate verification buffer\n");
             return false;
@@ -240,7 +240,7 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
             if (error_block) *error_block = 0; // Indicate general checksum error
         }
         
-        memory_free(buffer);
+        kfree(buffer);
     } else {
         // For large dumps, verify block by block
         printf("Forensic verify: Large dump detected, verifying block by block\n");

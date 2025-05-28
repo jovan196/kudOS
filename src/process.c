@@ -11,11 +11,13 @@ process_t* process_table[MAX_PROCESSES];
 process_t* current_process = NULL;
 static uint32_t next_pid = 1;
 
+extern uint32_t default_pd_phys;
+
 void process_init(void) {
     memset(process_table, 0, sizeof(process_table));
     
     // Create kernel process (PID 0)
-    process_t* kernel_proc = (process_t*)memory_alloc(sizeof(process_t));
+    process_t* kernel_proc = (process_t*)kmalloc(sizeof(process_t));
     if (!kernel_proc) {
         printf("PANIC: out of kernel heap while creating kernel_proc\n");
         while (1);
@@ -50,7 +52,7 @@ process_t* process_create(const char* name) {
     }
     
     // Allocate process structure
-    process_t* proc = (process_t*)memory_alloc(sizeof(process_t));
+    process_t* proc = (process_t*)kmalloc(sizeof(process_t));
     if (!proc) return NULL;
     
     memset(proc, 0, sizeof(process_t));
@@ -62,18 +64,18 @@ process_t* process_create(const char* name) {
     strncpy(proc->name, name, 31);
     proc->name[31] = '\0';
    
-    // Create page directory for process
-    proc->page_directory = paging_create_directory();
+    // Buat PD: virtual ptr + simpan physical base
+    proc->page_directory = paging_create_directory(&proc->pd_phys_base);
     if (!proc->page_directory) {
-        memory_free(proc);
+        kfree(proc);
         return NULL;
     }
    
     // Allocate kernel stack for this process
-    proc->kernel_stack_bottom = (uint32_t)memory_alloc(KERNEL_STACK_SIZE);
+    proc->kernel_stack_bottom = (uint32_t)kmalloc(KERNEL_STACK_SIZE);
     if (!proc->kernel_stack_bottom) {
         // TODO: Free page directory
-        memory_free(proc);
+        kfree(proc);
         return NULL;
     }
     proc->kernel_stack_top = proc->kernel_stack_bottom + KERNEL_STACK_SIZE;
@@ -176,9 +178,13 @@ int process_load_elf(process_t* proc, void* elf_data) {
     printf("Loading ELF: entry=0x%x, phnum=%d\n", 
            elf_header->e_entry, elf_header->e_phnum);
     
-    // Switch to process page directory for memory mapping
-    page_directory_t* old_dir = current_page_directory;
-    paging_switch_directory(proc->page_directory);
+    // 1) Save CR3 kernel
+    extern uint32_t default_pd_phys; // Physical base PD kernel (definisikan di paging.c)
+    uint32_t old_cr3 = default_pd_phys;
+
+    // 2) Switch CR3 ke PD user untuk mapping & memcpy
+    printf("Switching CR3: user pd_phys=0x%x\n", proc->pd_phys_base);
+    paging_switch_physical(proc->pd_phys_base);
     
     // Load program segments
     elf_program_header_t* ph = (elf_program_header_t*)((uint8_t*)elf_data + elf_header->e_phoff);
@@ -193,18 +199,18 @@ int process_load_elf(process_t* proc, void* elf_data) {
             uint32_t segment_start = ph[i].p_vaddr & PAGE_ALIGN_MASK;
             
             for (uint32_t page = 0; page < pages_needed; page++) {
-                uint32_t vaddr = segment_start + (page * PAGE_SIZE);
-                uint32_t paddr = (uint32_t)memory_alloc(PAGE_SIZE);
-                
-                if (!paddr) {
-                    printf("Failed to allocate physical memory for ELF segment\n");
-                    paging_switch_directory(old_dir);
+                uint32_t vaddr = segment_start + page*PAGE_SIZE;
+                int32_t frame = frame_alloc();
+                if (frame < 0) {
+                    printf("Failed to alloc frame for ELF segment\n");
+                    // Restore CR3 kernel before return
+                    paging_switch_physical(old_cr3);
                     return -1;
                 }
-                
-                // Map page with user permissions
-                paging_map_page(proc->page_directory, vaddr, paddr, 
-                               PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER);
+                uint32_t paddr = (uint32_t)frame << 12;
+                paging_map_page(proc->page_directory,
+                               vaddr, paddr,
+                               PAGE_PRESENT|PAGE_WRITABLE|PAGE_USER);
             }
             
             // Copy segment data
@@ -226,21 +232,19 @@ int process_load_elf(process_t* proc, void* elf_data) {
     // Set up user stack (grows down from USER_STACK_TOP)
     uint32_t stack_pages = USER_STACK_SIZE / PAGE_SIZE;
     for (uint32_t page = 0; page < stack_pages; page++) {
-        uint32_t vaddr = USER_STACK_TOP - USER_STACK_SIZE + (page * PAGE_SIZE);
-        uint32_t paddr = (uint32_t)memory_alloc(PAGE_SIZE);
-        
-        if (!paddr) {
-            printf("Failed to allocate stack memory\n");
-            paging_switch_directory(old_dir);
+        uint32_t vaddr = USER_STACK_TOP - USER_STACK_SIZE + page*PAGE_SIZE;
+        int32_t frame = frame_alloc();
+        if (frame < 0) {
+            printf("Failed to alloc frame for user stack\n");
+            paging_switch_physical(old_cr3);
             return -1;
         }
-        
-        paging_map_page(proc->page_directory, vaddr, paddr,
-                       PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER);
+        uint32_t paddr = (uint32_t)frame << 12;
+        paging_map_page(proc->page_directory,
+                       vaddr, paddr,
+                       PAGE_PRESENT|PAGE_WRITABLE|PAGE_USER);
     }
     
-    // Restore original page directory
-    paging_switch_directory(old_dir);
     
     // Set process entry point
     proc->eip = elf_header->e_entry;
@@ -258,7 +262,7 @@ int process_launch_user(process_t* proc) {
     proc->state = PROCESS_RUNNING;
     
     // Switch to process page directory
-    paging_switch_directory(proc->page_directory);
+    paging_switch_physical(proc->pd_phys_base);
     
     // Jump to user mode
     uint32_t user_stack = USER_STACK_TOP - 16; // Leave some space at top

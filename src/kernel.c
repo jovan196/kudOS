@@ -514,8 +514,9 @@ void kernel_setup(void)
     
     // Initialize GDT (should already be done but let's be sure)
     printf("Step 2: Setting up GDT...\n");
-    load_gdt(&_gdt_gdtr);
+    // load_gdt(&_gdt_gdtr);
     printf("Step 3: GDT loaded successfully\n");
+    // tss_init(kernel_stack + KERNEL_STACK_SIZE);
     
     const char* debug_step2 = "STEP 2: IDT\n";
     for (int i = 0; debug_step2[i] != '\0'; i++) {
@@ -543,6 +544,8 @@ void kernel_setup(void)
         mem_ready = true;
     }
     printf("Step 7: Memory management ready\n");
+
+    paging_init();
     
     const char* debug_step4 = "STEP 4: PROCESS\n";
     for (int i = 0; debug_step4[i] != '\0'; i++) {

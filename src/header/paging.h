@@ -51,8 +51,9 @@ extern page_directory_t* current_page_directory;
 // Paging functions
 void paging_init(void);
 void paging_enable(void);
-void paging_switch_directory(page_directory_t* dir);
-page_directory_t* paging_create_directory(void);
+// void paging_switch_directory(page_directory_t* dir);
+void paging_switch_physical(uint32_t phys_base);
+page_directory_t* paging_create_directory(uint32_t *out_phys);
 void paging_map_page(page_directory_t* dir, uint32_t virtual_addr, 
                      uint32_t physical_addr, uint32_t flags);
 void paging_unmap_page(page_directory_t* dir, uint32_t virtual_addr);

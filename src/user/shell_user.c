@@ -185,20 +185,23 @@ void _start(void) {
             print("  help                        - Show this help\n");
             print("  hello                       - Print hello message\n");
             print("  uname                       - Show system info\n");
+
             print("  clear                       - Membersihkan buffer layar\n");
             print("  edit                        - Open text editor (from kernel)\n");
-            print("  fs_test write <name> <size> - Write a file to the disk");
-            print("  fs_test read <name>         - Read a file from the disk");
-            print("  fs_test delete <name>       - Delete a file from the disk");
 
-            print("  exit     - Exit shell\n");
-            print("  crash    - Cause page fault (demo)\n");
+            print("  fs_test write <name> <size> - Write a file to the disk\n");
+            print("  fs_test read <name>         - Read a file from the disk\n");
+            print("  fs_test delete <name>       - Delete a file from the disk\n");
+
+            print("  exit                        - Exit shell\n");
+            print("  crash                       - Page fault (trying to access kernel memory)\n");
         }
         else if (strcmp(buffer, "hello") == 0) {
             print("Hello from user mode!\n");
         }
         else if (strcmp(buffer, "uname") == 0) {
-            print("kudOS 1.0 - User Mode Shell\n");
+            print("kudOS v1.0 - User Mode Shell\n");
+            print("Developed by Jovandra, Nelson, Jonathan, Natalia, Amira\n");
         }
         else if (strcmp(buffer, "clear") == 0) {
             clear_screen();
@@ -218,6 +221,7 @@ void _start(void) {
                 for (; *p >= '0' && *p <= '9'; p++) {
                     sz = sz * 10 + (*p - '0');
                 }
+                print("\n");
                 fs_test_write_user(name, sz);
             } else {
                 print("Usage: fs_test write <name> <size>\n");
@@ -225,10 +229,12 @@ void _start(void) {
         }
         else if (memcmp(buffer, "fs_test read ", 13) == 0) {
             char *name = buffer + 13;
+            print("\n");
             fs_test_read_user(name);
         }
         else if (memcmp(buffer, "fs_test delete ", 15) == 0) {
             char *name = buffer + 15;
+            print("\n");
             fs_test_delete_user(name);
         }
         else if (strcmp(buffer, "exit") == 0) {

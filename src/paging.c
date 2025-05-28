@@ -51,13 +51,11 @@ page_directory_t* paging_create_directory(uint32_t *out_phys_base) {
 
     // 2) Virtual mapping: frame tersebut sudah identity‐mapped di kernel init
     page_directory_t* dir = (page_directory_t*)phys;
-    memset(dir, 0, sizeof(page_directory_t));
-    
-    // Copy kernel mappings (upper 1GB) from kernel directory
-    // This ensures kernel is always mapped in every process
-    for (int i = 768; i < 1024; i++) { // Entries 768-1023 map 3GB-4GB
-        dir->entries[i] = kernel_page_directory->entries[i];
-    }
+    // Copy seluruh PD kernel → PD user jadi identik
+    memcpy(dir, kernel_page_directory, sizeof(page_directory_t));
+
+    // (Opsional) Nanti bisa override entri 0–767 untuk segment user,
+    // tapi minimal PD 0–1023 sudah ada mapping kernel seluruhnya.
     printf("New PD at phys=0x%x, virt=0x%x\n", phys, (uint32_t)dir);
     
     return dir;

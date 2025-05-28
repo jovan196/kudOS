@@ -90,12 +90,15 @@ int sys_console_read(char* buf, size_t len) {
     size_t i = 0;
     while (i < len - 1) {
         keyboard_state_activate();
-        while (keyboard_state.keyboard_input_on);
+        while (keyboard_state.keyboard_input_on) {
+            __asm__ volatile("sti; hlt; cli");
+        }
         
         char c;
         get_keyboard_buffer(&c);
         
         if (c == '\n' || c == '\r') {
+            kputchar('\n');
             buf[i] = '\n';
             i++;
             break;
@@ -114,7 +117,9 @@ int sys_console_read(char* buf, size_t len) {
 
 int sys_get_key(void) {
     keyboard_state_activate();
-    while (keyboard_state.keyboard_input_on);
+    while (keyboard_state.keyboard_input_on) {
+        __asm__ volatile("sti; hlt; cli");
+    }
     
     char c;
     get_keyboard_buffer(&c);

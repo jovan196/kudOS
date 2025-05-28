@@ -187,9 +187,25 @@ void keyboard_isr(void) {
         }
     }
 
-    // Continue with normal ISR: push scancode back to mapping
-    last_scancode = sc;  // for other handlers
-    char c = keyboard_read_char();
+    // 2) Ubah scancode → karakter sekali saja
+    last_scancode = sc;
+    char c = 0;
+    // Pindahkan logika decode dari keyboard_read_char ke sini:
+    if (sc < 0x80) {
+        // sama persis seperti di keyboard_read_char, tapi gunakan 'sc'
+        if ((sc >= 0x10 && sc <= 0x19) ||
+            (sc >= 0x1E && sc <= 0x26) ||
+            (sc >= 0x2C && sc <= 0x32)) {
+            if (shift_pressed != caps_lock_on)
+                c = keyboard_shift_map[sc];
+            else
+                c = keyboard_scancode_1_to_ascii_map[sc];
+        } else {
+            c = shift_pressed
+                ? keyboard_shift_map[sc]
+                : keyboard_scancode_1_to_ascii_map[sc];
+        }
+    }
     
     // Handle logo display state
     if (logo_display_active) {
@@ -198,8 +214,8 @@ void keyboard_isr(void) {
             clear_display();
         }
     } else if (keyboard_state.keyboard_input_on) {
-        // Buffering input for shell
-        if (c != 0) {
+        // 3) Sekali lagi cek karakter valid, then buffer
+        if (c) {
             keyboard_state.keyboard_buffer = c;
             keyboard_state.keyboard_input_on = false;
         }

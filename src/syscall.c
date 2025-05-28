@@ -4,6 +4,7 @@
 #include "header/keyboard.h"
 #include "header/kprintf.h"
 #include "header/process.h"
+#include "header/shell.h" // Buat buka text editor dari kernel shell
 #include <stddef.h>
 
 extern void syscall_handler_asm(void);
@@ -42,6 +43,12 @@ void syscall_handler(struct InterruptFrame* frame) {
             
         case SYS_GET_KEY:
             frame->eax = sys_get_key();
+            break;
+        case SYS_CLEAR_SCREEN:
+            frame->eax = sys_clear_screen();
+            break;
+        case SYS_USER_EDITOR:
+            frame->eax = sys_user_editor();
             break;
             
         default:
@@ -159,4 +166,18 @@ int sys_write(int fd, const void* buf, size_t count) {
 int sys_read(int fd, void* buf, size_t count) {
     (void)fd;
     return sys_console_read(buf, count);
+}
+
+// Bersihkan layar VGA
+int sys_clear_screen(void) {
+    clear_display();   // dari kprintf.c
+    return 0;
+}
+
+// Panggil editor sederhana di kernel
+int sys_user_editor(void) {
+    __asm__ volatile("sti"); // Buat re-enable IRQ delivery
+    shell_editor();    // fungsi dari shell.c
+    __asm__ volatile("cli"); // Buat disable IRQ sebelum return ke syscall handler
+    return 0;
 }

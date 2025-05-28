@@ -15,7 +15,7 @@ extern uint8_t _fs_test_buf[];
 
 
 // Simple in-kernel text editor; ESC to exit
-static void shell_editor(void) {
+void shell_editor(void) {
     char c;
     clear_display();
     printf("Ketikkan sesuatu (tekan tombol ESC untuk keluar): ");

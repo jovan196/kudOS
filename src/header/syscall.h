@@ -49,6 +49,9 @@
 #define SYS_CONSOLE_READ   101
 #define SYS_GET_KEY        102
 
+#define SYS_CLEAR_SCREEN   106
+#define SYS_USER_EDITOR    107
+
 // System call handler
 struct InterruptFrame;
 void syscall_init(void);
@@ -61,6 +64,8 @@ void sys_exit(int status);
 int sys_console_write(const char* str, size_t len);
 int sys_console_read(char* buf, size_t len);
 int sys_get_key(void);
+int sys_clear_screen(void);
+int sys_user_editor(void);
 
 // User-side system call wrappers (for user programs)
 static inline int syscall0(int num) {

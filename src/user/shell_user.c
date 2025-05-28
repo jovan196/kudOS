@@ -33,6 +33,32 @@ static inline int read_line(char* buf, size_t len) {
     return ret;
 }
 
+static inline int clear_screen(void) {
+    int ret;
+    __asm__ volatile(
+        "movl $106, %%eax\n"    // SYS_CLEAR_SCREEN (nomor syscall 106)
+        "int $0x80\n"
+        "movl %%eax, %0\n"
+        : "=m"(ret)
+        :
+        : "eax"
+    );
+    return ret;
+}
+
+static inline int user_editor(void) {
+    int ret;
+    __asm__ volatile(
+        "movl $107, %%eax\n"    // SYS_USER_EDITOR (nomor syscall 107)
+        "int $0x80\n"
+        "movl %%eax, %0\n"
+        : "=m"(ret)
+        :
+        : "eax"
+    );
+    return ret;
+}
+
 static inline void exit(int status) {
     __asm__ volatile(
         "movl $1, %%eax\n"      // SYS_EXIT
@@ -88,6 +114,8 @@ void _start(void) {
             print("  help     - Show this help\n");
             print("  hello    - Print hello message\n");
             print("  uname    - Show system info\n");
+            print("  clear    - Membersihkan buffer layar\n");
+            print("  edit   - Open text editor (from kernel)\n");
             print("  exit     - Exit shell\n");
             print("  crash    - Cause page fault (demo)\n");
         }
@@ -96,6 +124,12 @@ void _start(void) {
         }
         else if (strcmp(buffer, "uname") == 0) {
             print("kudOS 1.0 - User Mode Shell\n");
+        }
+        else if (strcmp(buffer, "clear") == 0) {
+            clear_screen();
+        }
+        else if (strcmp(buffer, "edit") == 0) {
+            user_editor();
         }
         else if (strcmp(buffer, "exit") == 0) {
             print("Exiting user shell...\n");

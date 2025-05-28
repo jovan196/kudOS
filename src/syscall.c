@@ -5,6 +5,7 @@
 #include "header/kprintf.h"
 #include "header/process.h"
 #include "header/shell.h" // Buat buka text editor dari kernel shell
+#include "header/fs_test.h" // Buat fs_test (porting dari kernel shell ke user shell)
 #include <stddef.h>
 
 extern void syscall_handler_asm(void);
@@ -49,6 +50,15 @@ void syscall_handler(struct InterruptFrame* frame) {
             break;
         case SYS_USER_EDITOR:
             frame->eax = sys_user_editor();
+            break;
+        case SYS_FS_TEST_WRITE:
+            frame->eax = sys_fs_test_write((const void*)frame->ebx, frame->ecx);
+            break;
+        case SYS_FS_TEST_READ:
+            frame->eax = sys_fs_test_read((const void*)frame->ebx);
+            break;
+        case SYS_FS_TEST_DELETE:
+            frame->eax = sys_fs_test_delete((const void*)frame->ebx);
             break;
             
         default:
@@ -179,5 +189,34 @@ int sys_user_editor(void) {
     __asm__ volatile("sti"); // Buat re-enable IRQ delivery
     shell_editor();    // fungsi dari shell.c
     __asm__ volatile("cli"); // Buat disable IRQ sebelum return ke syscall handler
+    return 0;
+}
+
+static bool is_user_cstr(const char *s) {
+    // pastikan pointer valid & null‐terminated
+    if (!is_valid_user_pointer(s, 1)) return false;
+    // limit scan hingga, misal, 256 karakter
+    for (int i = 0; i < 256; i++) {
+        if (!is_valid_user_pointer(s + i, 1)) return false;
+        if (s[i] == '\0') return true;
+    }
+    return false;
+}
+
+int sys_fs_test_write(const char *name, size_t size) {
+    if (!is_user_cstr(name)) return -1;
+    fs_test_write(name, size);
+    return 0;
+}
+
+int sys_fs_test_read(const char *name) {
+    if (!is_user_cstr(name)) return -1;
+    fs_test_read(name);
+    return 0;
+}
+
+int sys_fs_test_delete(const char *name) {
+    if (!is_user_cstr(name)) return -1;
+    fs_test_delete(name, false);
     return 0;
 }

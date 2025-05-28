@@ -52,6 +52,11 @@
 #define SYS_CLEAR_SCREEN   106
 #define SYS_USER_EDITOR    107
 
+// Custom kudOS syscalls (lanjutan)
+#define SYS_FS_TEST_WRITE   108
+#define SYS_FS_TEST_READ    109
+#define SYS_FS_TEST_DELETE  110
+
 // System call handler
 struct InterruptFrame;
 void syscall_init(void);
@@ -66,6 +71,9 @@ int sys_console_read(char* buf, size_t len);
 int sys_get_key(void);
 int sys_clear_screen(void);
 int sys_user_editor(void);
+int sys_fs_test_write(const char *name, size_t size);
+int sys_fs_test_read (const char *name);
+int sys_fs_test_delete(const char *name);
 
 // User-side system call wrappers (for user programs)
 static inline int syscall0(int num) {

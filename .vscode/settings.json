@@ -15,7 +15,8 @@
         "stdbool.h": "c",
         "idt.h": "c",
         "types.h": "c",
-        "physmem.h": "c"
+        "physmem.h": "c",
+        "stddef.h": "c"
     },
     "C_Cpp.default.compilerPath": "/usr/bin/gcc",
 }

@@ -140,6 +140,22 @@ char keyboard_read_char(void) {
 void keyboard_isr(void) {
     // Read raw scancode first
     uint8_t sc = in(KEYBOARD_DATA_PORT);
+    // Shift and caps lock handling
+    if (sc == SCANCODE_LSHIFT || sc == SCANCODE_RSHIFT) {
+        shift_pressed = 1;
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
+    if (sc == SCANCODE_LSHIFT_RELEASE || sc == SCANCODE_RSHIFT_RELEASE) {
+        shift_pressed = 0;
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
+    if (sc == SCANCODE_CAPS_LOCK) {
+        caps_lock_on = !caps_lock_on;
+        pic_ack(IRQ_KEYBOARD);
+        return;
+    }
 
     // Handle extended prefix (0xE0)
     if (sc == 0xE0) {

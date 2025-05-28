@@ -552,6 +552,8 @@ void kernel_setup(void)
         while (!(inb(0x3F8 + 5) & 0x20));
         outb(0x3F8, debug_step4[i]);
     }
+
+    initialize_filesystem_ext2();
     
     // Initialize process management
     printf("Step 8: Initializing process management...\n");

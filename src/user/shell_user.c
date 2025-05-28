@@ -59,6 +59,50 @@ static inline int user_editor(void) {
     return ret;
 }
 
+static inline int fs_test_write_user(const char* name, size_t size) {
+    int ret;
+    __asm__ volatile(
+        "movl $108, %%eax\n"    // SYS_FS_TEST_WRITE
+        "movl %1, %%ebx\n"
+        "movl %2, %%ecx\n"
+        "int $0x80\n"
+        "movl %%eax, %0\n"
+        : "=m"(ret)
+        : "m"(name), "m"(size)
+        : "eax","ebx","ecx"
+    );
+    return ret;
+}
+
+static inline int fs_test_read_user(const char* name) {
+    int ret;
+    __asm__ volatile(
+        "movl $109, %%eax\n"    // SYS_FS_TEST_READ
+        "movl %1, %%ebx\n"
+        "int $0x80\n"
+        "movl %%eax, %0\n"
+        : "=m"(ret)
+        : "m"(name)
+        : "eax","ebx"
+    );
+    return ret;
+}
+
+static inline int fs_test_delete_user(const char* name) {
+    int ret;
+    __asm__ volatile(
+        "movl $110, %%eax\n"    // SYS_FS_TEST_DELETE
+        "movl %1, %%ebx\n"
+        "int $0x80\n"
+        "movl %%eax, %0\n"
+        : "=m"(ret)
+        : "m"(name)
+        : "eax","ebx"
+    );
+    return ret;
+}
+
+// Simple string functions for user space
 static inline void exit(int status) {
     __asm__ volatile(
         "movl $1, %%eax\n"      // SYS_EXIT
@@ -70,7 +114,34 @@ static inline void exit(int status) {
     );
 }
 
-// Simple string functions for user space
+void* memset(void *s, int c, size_t n) {
+    uint8_t *buf = (uint8_t*) s;
+    for (size_t i = 0; i < n; i++)
+        buf[i] = (uint8_t) c;
+    return s;
+}
+
+void* memcpy(void* restrict dest, const void* restrict src, size_t n) {
+    uint8_t *dstbuf       = (uint8_t*) dest;
+    const uint8_t *srcbuf = (const uint8_t*) src;
+    for (size_t i = 0; i < n; i++)
+        dstbuf[i] = srcbuf[i];
+    return dstbuf;
+}
+
+int memcmp(const void *s1, const void *s2, size_t n) {
+    const uint8_t *buf1 = (const uint8_t*) s1;
+    const uint8_t *buf2 = (const uint8_t*) s2;
+    for (size_t i = 0; i < n; i++) {
+        if (buf1[i] < buf2[i])
+            return -1;
+        else if (buf1[i] > buf2[i])
+            return 1;
+    }
+
+    return 0;
+}
+
 static size_t strlen(const char* str) {
     size_t len = 0;
     while (str[len]) len++;
@@ -111,11 +182,15 @@ void _start(void) {
         // Process commands
         if (strcmp(buffer, "help") == 0) {
             print("Available commands:\n");
-            print("  help     - Show this help\n");
-            print("  hello    - Print hello message\n");
-            print("  uname    - Show system info\n");
-            print("  clear    - Membersihkan buffer layar\n");
-            print("  edit   - Open text editor (from kernel)\n");
+            print("  help                        - Show this help\n");
+            print("  hello                       - Print hello message\n");
+            print("  uname                       - Show system info\n");
+            print("  clear                       - Membersihkan buffer layar\n");
+            print("  edit                        - Open text editor (from kernel)\n");
+            print("  fs_test write <name> <size> - Write a file to the disk");
+            print("  fs_test read <name>         - Read a file from the disk");
+            print("  fs_test delete <name>       - Delete a file from the disk");
+
             print("  exit     - Exit shell\n");
             print("  crash    - Cause page fault (demo)\n");
         }
@@ -131,6 +206,31 @@ void _start(void) {
         else if (strcmp(buffer, "edit") == 0) {
             user_editor();
         }
+        else if (memcmp(buffer, "fs_test write ", 14) == 0) {
+            // parse "fs_test write <name> <size>"
+            char *p = buffer + 14;
+            char *name = p;
+            while (*p && *p != ' ') p++;
+            if (*p == ' ') {
+                *p++ = '\0';
+                size_t sz = 0;
+                // parse integer
+                for (; *p >= '0' && *p <= '9'; p++) {
+                    sz = sz * 10 + (*p - '0');
+                }
+                fs_test_write_user(name, sz);
+            } else {
+                print("Usage: fs_test write <name> <size>\n");
+            }
+        }
+        else if (memcmp(buffer, "fs_test read ", 13) == 0) {
+            char *name = buffer + 13;
+            fs_test_read_user(name);
+        }
+        else if (memcmp(buffer, "fs_test delete ", 15) == 0) {
+            char *name = buffer + 15;
+            fs_test_delete_user(name);
+        }
         else if (strcmp(buffer, "exit") == 0) {
             print("Exiting user shell...\n");
             exit(0);
@@ -144,6 +244,7 @@ void _start(void) {
             print("Unknown command: ");
             print(buffer);
             print("\n");
+            print("Type 'help' for available commands\n");
         }
     }
 }

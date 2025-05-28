@@ -116,8 +116,10 @@ uint32_t paging_get_physical_address(page_directory_t* dir, uint32_t virtual_add
 void paging_init(void) {
     printf("Initializing paging subsystem...\n");
     
-    // Allocate kernel page directory
-    kernel_page_directory = (page_directory_t*)memory_alloc(sizeof(page_directory_t));
+    // Allocate kernel page directory - ensure 4KB alignment
+    uint32_t dir_phys = (uint32_t)memory_alloc(sizeof(page_directory_t) + 4096);
+    dir_phys = (dir_phys + 4095) & ~4095; // 4KB align
+    kernel_page_directory = (page_directory_t*)dir_phys;
     memset(kernel_page_directory, 0, sizeof(page_directory_t));
     
     // Identity map first 8MB for kernel init (0x000000 - 0x800000)
@@ -136,13 +138,8 @@ void paging_init(void) {
                        PAGE_PRESENT | PAGE_WRITABLE);
     }
     
-    // Map kernel heap area with placeholder pages
-    for (uint32_t off = 0; off < 0x01000000; off += PAGE_SIZE) {
-        paging_map_page(kernel_page_directory,
-                        KERNEL_HEAP_BASE + off,
-                        0,  // placeholder physical address
-                        PAGE_PRESENT | PAGE_WRITABLE);
-    }
+    // DON'T map kernel heap with placeholder physical addresses!
+    // This will cause page faults. Only map what you need.
     
     // Map VGA buffer (identity and higher half)
     paging_map_page(kernel_page_directory, 0xB8000, 0xB8000, 
@@ -160,9 +157,6 @@ void paging_init(void) {
     paging_enable();
     
     printf("Paging enabled with higher-half kernel mapping\n");
-    
-    // After paging is enabled, we should jump to higher half
-    // This requires updating kernel code to use higher addresses
 }
 
 // Page fault handler

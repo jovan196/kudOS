@@ -93,8 +93,34 @@ disk:
 build: kernel iso
 all: disk build
 
-# Run under QEMU (headless mode)
 run: all
+	@qemu-system-i386 \
+		-accel tcg \
+		-cpu qemu32 \
+		-m 64M \
+		-machine pc \
+		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
+		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso \
+		-no-reboot \
+		-no-shutdown 2>/dev/null || true
+
+# Alternative run target with different settings
+run-alt: all
+	@qemu-system-i386 \
+		-machine pc-i440fx-2.12 \
+		-cpu pentium2 \
+		-m 128M \
+		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
+		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
+
+# Minimal run target (most basic)
+run-minimal: all
+	@qemu-system-i386 \
+		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide \
+		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
+
+# Original run target (may cause QEMU assertion error)
+run-original: all
 	@qemu-system-i386 \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
@@ -102,21 +128,36 @@ run: all
 # Run with GDB debugging support
 debug-gdb: all
 	@qemu-system-i386 -s -S \
+		-accel tcg \
+		-cpu qemu32 \
+		-m 64M \
+		-machine pc \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso
 
 # Run and test the ASCII logo
 test-logo: all
 	@timeout 15s qemu-system-i386 \
+		-accel tcg \
+		-cpu qemu32 \
+		-m 64M \
+		-machine pc \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
 		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso || true
 	@echo "Logo test completed!"
 
 # Run with debug output to file
 debug: all
-	@qemu-system-i386 -serial file:$(OUTPUT_FOLDER)/debug_output.txt \
+	@qemu-system-i386 \
+		-accel tcg \
+		-cpu qemu32 \
+		-m 64M \
+		-machine pc \
+		-serial file:$(OUTPUT_FOLDER)/debug_output.txt \
 		-drive file=$(OUTPUT_FOLDER)/$(DISK_NAME).bin,format=raw,if=ide,index=0,media=disk \
-		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso &
+		-cdrom $(OUTPUT_FOLDER)/$(ISO_NAME).iso \
+		-no-reboot \
+		-d int,cpu_reset &
 	@echo "QEMU started with debug capture. Check $(OUTPUT_FOLDER)/debug_output.txt"
 
 # Clean

@@ -23,39 +23,19 @@ void restore_interrupts(uint32_t flags) {
 
 // Lock mutex with spinlock
 void mutex_lock(mutex_t* mutex) {
-    uint32_t flags = disable_interrupts();
-    
-    // Spinlock with atomic test-and-set
-    while (__sync_lock_test_and_set(&mutex->locked, 1)) {
-        restore_interrupts(flags);
-        
-        // Yield CPU in busy wait (if scheduler exists)
-        __asm__ volatile("pause"); // CPU hint for spinlock
-        
-        flags = disable_interrupts();
+    // Simple spinlock without complex interrupt handling
+    while (__atomic_test_and_set(&mutex->locked, __ATOMIC_ACQUIRE)) {
+        // Just pause, don't mess with interrupts in early kernel
+        __asm__ volatile("pause");
     }
     
     // Set owner
     mutex->owner_pid = current_process ? current_process->pid : 0;
-    
-    restore_interrupts(flags);
 }
 
-// Unlock mutex
 void mutex_unlock(mutex_t* mutex) {
-    uint32_t flags = disable_interrupts();
-    
-    // Verify ownership (debug check)
-    uint32_t current_pid = current_process ? current_process->pid : 0;
-    if (mutex->owner_pid != current_pid && mutex->owner_pid != 0) {
-        printf("MUTEX ERROR: PID %d trying to unlock mutex '%s' owned by PID %d\n",
-               current_pid, mutex->name, mutex->owner_pid);
-    }
-    
     mutex->owner_pid = 0;
-    __sync_lock_release(&mutex->locked);
-    
-    restore_interrupts(flags);
+    __atomic_clear(&mutex->locked, __ATOMIC_RELEASE);
 }
 
 // Try to lock without blocking

@@ -21,6 +21,7 @@
 #include "header/process.h"
 #include "header/syscall.h"
 #include "header/port.h"
+#include "header/scheduler.h"
 
 // Include embedded user shell binary
 #include "user/shell_user_binary.h"
@@ -70,7 +71,10 @@ void launch_user_shell(void) {
     kprintf("=== SWITCHING TO USER MODE ===\n\n");
     
     // Launch the user process
-    process_launch_user(shell_proc);
+    // process_launch_user(shell_proc);
+    scheduler_init();
+    __asm__ volatile("sti"); 
+    scheduler_switch_to_next_process();
     
     // Should not reach here
     kprintf("ERROR: Returned from user mode!\n");

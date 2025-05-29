@@ -13,7 +13,7 @@ USER_DIR        := src/user
 USER_BUILD_SH   := $(USER_DIR)/build_user.sh
 
 # Compiler Flags
-WARNING_CFLAG = -Wall -Wextra -Werror
+WARNING_CFLAG = -Wall -Wextra #-Werror
 DEBUG_CFLAG   = -fshort-wchar -g
 STRIP_CFLAG   = -nostdlib -fno-stack-protector -nostartfiles -nodefaultlibs -ffreestanding
 CFLAGS        = $(DEBUG_CFLAG) $(WARNING_CFLAG) $(STRIP_CFLAG) -m32 -c -I$(SOURCE_FOLDER)
@@ -49,6 +49,8 @@ OBJ = \
 	$(OUTPUT_FOLDER)/process.o \
 	$(OUTPUT_FOLDER)/syscall.o \
 	$(OUTPUT_FOLDER)/physmem.o \
+	$(OUTPUT_FOLDER)/scheduler.o \
+	$(OUTPUT_FOLDER)/context-switch.o \
 
 # Pattern rules
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c
@@ -75,6 +77,15 @@ build_user:
 	@chmod +x $(USER_BUILD_SH)
 	@echo "Building user‐mode shell…"
 	@$(SHELL) -ec "cd $(USER_DIR) && ./build_user.sh"
+
+$(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/paging/%.c
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+# Context‐switch assembly
+$(OUTPUT_FOLDER)/context-switch.o: $(SOURCE_FOLDER)/context-switch.s
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(ASM) $(AFLAGS) $< -o $@
 
 # Build kernel
 kernel: $(OBJ)

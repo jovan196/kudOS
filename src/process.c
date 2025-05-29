@@ -5,12 +5,13 @@
 #include "header/kprintf.h"
 #include "header/stdlib/string.h"
 #include <string.h>
-
+#include "header/timer.h"
 
 process_t* process_table[MAX_PROCESSES];
 process_t* current_process = NULL;
 static uint32_t next_pid = 1;
-
+scheduler_t scheduler = {0};
+static volatile uint32_t tick_count = 0;
 extern uint32_t default_pd_phys;
 
 void process_init(void) {
@@ -97,7 +98,6 @@ void process_jump_to_usermode(uint32_t entry_point, uint32_t user_stack) {
     // Set kernel stack in TSS for when we return from usermode
     gdt_set_kernel_stack(current_process->kernel_stack_top);
    
-    // PERBAIKAN: Tambahkan debug sebelum jump
     kprintf("GDT segments: user_data=0x%x, user_code=0x%x\n", 
            GDT_USER_DATA_SEGMENT_SELECTOR | 3, 
            GDT_USER_CODE_SEGMENT_SELECTOR | 3);
@@ -191,7 +191,6 @@ int process_load_elf(process_t* proc, void* elf_data) {
     kprintf("Loading ELF: entry=0x%x, phnum=%d\n", 
            elf_header->e_entry, elf_header->e_phnum);
     
-    // PERBAIKAN: Simpan current CR3 yang benar
     uint32_t old_cr3;
     __asm__ volatile("mov %%cr3, %0" : "=r"(old_cr3));
     
@@ -209,7 +208,6 @@ int process_load_elf(process_t* proc, void* elf_data) {
             kprintf("Loading segment %d: vaddr=0x%x, filesz=%d, memsz=%d\n",
                    i, ph[i].p_vaddr, ph[i].p_filesz, ph[i].p_memsz);
             
-            // PERBAIKAN: Validasi segment addresses
             if (ph[i].p_vaddr < 0x400000) { // USER_SPACE_START
                 kprintf("Warning: Segment %d loads below user space (0x%x)\n", 
                        i, ph[i].p_vaddr);
@@ -233,14 +231,12 @@ int process_load_elf(process_t* proc, void* elf_data) {
                 uint32_t paddr = (uint32_t)frame << 12;
                 
                 kprintf("Mapping vaddr=0x%x to paddr=0x%x\n", vaddr, paddr);
-                
-                // PERBAIKAN: Karena paging_map_page return void, tidak perlu check return value
+
                 paging_map_page(proc->page_directory,
                                vaddr, paddr,
                                PAGE_PRESENT|PAGE_WRITABLE|PAGE_USER);
             }
-            
-            // PERBAIKAN: Flush TLB setelah mapping
+        
             __asm__ volatile("mov %%cr3, %%eax; mov %%eax, %%cr3" ::: "eax");
             
             // Copy segment data
@@ -251,7 +247,6 @@ int process_load_elf(process_t* proc, void* elf_data) {
                 kprintf("Copying %d bytes from 0x%x to 0x%x\n", 
                        ph[i].p_filesz, (uint32_t)src, (uint32_t)dest);
                 
-                // PERBAIKAN: Copy dengan error checking
                 for (uint32_t b = 0; b < ph[i].p_filesz; b++) {
                     dest[b] = src[b];
                 }
@@ -285,19 +280,17 @@ int process_load_elf(process_t* proc, void* elf_data) {
         }
         uint32_t paddr = (uint32_t)frame << 12;
         
-        // PERBAIKAN: Karena paging_map_page return void, tidak perlu check return value
         paging_map_page(proc->page_directory,
                        vaddr, paddr,
                        PAGE_PRESENT|PAGE_WRITABLE|PAGE_USER);
     }
     
-    // PERBAIKAN: Flush TLB lagi setelah stack mapping
     __asm__ volatile("mov %%cr3, %%eax; mov %%eax, %%cr3" ::: "eax");
     
     // Set process entry point
     proc->eip = elf_header->e_entry;
     
-    // PERBAIKAN: Restore CR3 yang benar
+
     kprintf("Restoring CR3 to 0x%x\n", old_cr3);
     paging_switch_physical(old_cr3);
     

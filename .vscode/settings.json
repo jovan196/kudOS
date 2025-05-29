@@ -17,7 +17,7 @@
         "types.h": "c",
         "physmem.h": "c",
         "stddef.h": "c",
-        "portio.h": "c"
+        "pci_hotplug.h": "c"
     },
     "C_Cpp.default.compilerPath": "/usr/bin/gcc",
 }

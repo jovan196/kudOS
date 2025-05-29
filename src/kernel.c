@@ -47,7 +47,8 @@ static memory_map_entry_t memory_map[] = {
 };
 
 void launch_user_shell(void) {
-    kprintf("\n=== kudOS Process Management System ===\n");
+    kprintf("\n=== kudOS Multitasking System ===\n");
+    kprintf("Chapter 4.3 - Full Multitasking Implementation\n");
     kprintf("Initializing advanced process management...\n");
     
     process_init();
@@ -56,6 +57,12 @@ void launch_user_shell(void) {
     kprintf("Initializing system call interface...\n");
     syscall_init();
     kprintf("✓ Syscall interface ready\n");
+    
+    cmos_time_t boot_time;
+    if (sys_get_time(&boot_time) == 0) {
+        kprintf("System boot time: %02d:%02d:%02d\n", 
+               boot_time.hours, boot_time.minutes, boot_time.seconds);
+    }
     
     kprintf("Creating user shell process...\n");
     process_t* shell_proc = process_create("user_shell");
@@ -79,11 +86,16 @@ void launch_user_shell(void) {
     kprintf("  Entry point: 0x%x\n", shell_proc->eip);
     kprintf("  Page directory: 0x%x\n", shell_proc->pd_phys_base);
     
-    // === SCHEDULER TESTING SECTION ===
+    kprintf("\n=== Multitasking Features Available ===\n");
+    kprintf("• Process management (exec, ps, kill)\n");
+    kprintf("• Real-time clock with CMOS\n");
+    kprintf("• Preemptive scheduler (1000 Hz)\n");
+    kprintf("• Multiple concurrent processes\n");
+    kprintf("• Background task execution\n");
+    
     kprintf("\n=== Scheduler Testing (PDF 4.2.3) ===\n");
     kprintf("Testing scheduler implementation...\n");
     
-    // Verify process table state before scheduler
     kprintf("Process table state before scheduler:\n");
     for (int i = 0; i < MAX_PROCESSES; i++) {
         if (process_table[i]) {
@@ -98,7 +110,6 @@ void launch_user_shell(void) {
     kprintf("✓ Timer interrupt handler installed\n");
     kprintf("✓ PIT configured for preemptive scheduling\n");
     
-    // Ensure process is in READY state for scheduler
     shell_proc->state = PROCESS_READY;
     kprintf("✓ User process set to READY state\n");
     
@@ -107,22 +118,16 @@ void launch_user_shell(void) {
     kprintf("Round Robin scheduling algorithm active\n");
     kprintf("Switching to Ring 3 execution...\n");
     
-    // Enable interrupts for scheduler
     __asm__ volatile("sti");
     kprintf("✓ Interrupts enabled\n");
     
-    // Add scheduler debug
     kprintf("Triggering first context switch...\n");
     
-    // Trigger scheduler to switch to user mode
     scheduler_switch_to_next_process();
     
-    // === POST-SCHEDULER EXECUTION ===
-    // If we reach here, user process has exited or scheduler returned
     kprintf("\n=== Post-Scheduler Execution ===\n");
     kprintf("Scheduler returned control to kernel\n");
     
-    // Check final process states
     kprintf("Final process table state:\n");
     for (int i = 0; i < MAX_PROCESSES; i++) {
         if (process_table[i]) {
@@ -135,7 +140,6 @@ void launch_user_shell(void) {
     kprintf("User mode execution finished\n");
     kprintf("Timer interrupt system remains active\n");
     
-    // Continue with kernel operations
     kprintf("\n=== Continuing System Operation ===\n");
     kprintf("Switching to kernel mode shell for continued operation...\n");
     kprintf("System features remain fully functional:\n");
@@ -144,10 +148,8 @@ void launch_user_shell(void) {
     kprintf("• Memory management: Active\n");
     kprintf("• Filesystem: Available\n");
     
-    // Run kernel shell
     shell_main();
     
-    // System should continue running
     kprintf("Kernel shell terminated - final system halt\n");
     while(1) __asm__ volatile("hlt");
 }

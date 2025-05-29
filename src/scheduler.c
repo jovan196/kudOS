@@ -31,7 +31,7 @@ void scheduler_init(void) {
     __asm__ volatile("sti");
 }
 
-void timer_isr(struct InterruptFrame* frame) {
+void timer_isr(/*struct InterruptFrame* frame*/) {
     pic_ack(IRQ_TIMER);
     scheduler_switch_to_next_process();
 }

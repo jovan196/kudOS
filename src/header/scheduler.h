@@ -19,7 +19,7 @@ void scheduler_switch_to_next_process(void);
 /**
  * C‐handler untuk timer ISR.
  */
-void timer_isr(struct InterruptFrame* frame);
+void timer_isr(/*struct InterruptFrame* frame*/);
 
 /**
   * assembly context‐switch function

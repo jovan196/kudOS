@@ -19,4 +19,6 @@ uint32_t parse_uint(const char *s);
 void debug_filesystem_state(void);
 void comprehensive_delete_test(void);
 void test_buffer_simple(void);
+void embed_clock(void);
+
 #endif

@@ -22,6 +22,7 @@
 #include "header/syscall.h"
 #include "header/port.h"
 #include "header/scheduler.h"
+#include "header/fs_test.h"
 
 // Include embedded user shell binary
 #include "user/shell_user_binary.h"
@@ -46,20 +47,22 @@ static memory_map_entry_t memory_map[] = {
     {0xFFFC0000, 0x00040000, MEMORY_TYPE_RESERVED, 0}  // BIOS region
 };
 
-void launch_user_shell(void) {
+void launch_user_shell(void)
+{
     kprintf("\n=== kudOS Process Management System ===\n");
     kprintf("Initializing advanced process management...\n");
-    
+
     process_init();
     kprintf("✓ Process management initialized\n");
-    
+
     kprintf("Initializing system call interface...\n");
     syscall_init();
     kprintf("✓ Syscall interface ready\n");
-    
+
     kprintf("Creating user shell process...\n");
-    process_t* shell_proc = process_create("user_shell");
-    if (!shell_proc) {
+    process_t *shell_proc = process_create("user_shell");
+    if (!shell_proc)
+    {
         kprintf("✗ Failed to create shell process!\n");
         kprintf("Falling back to kernel shell...\n");
         shell_main();
@@ -67,9 +70,10 @@ void launch_user_shell(void) {
     }
     kprintf("✓ User shell process created (PID: %d)\n", shell_proc->pid);
     kprintf("  Initial state: %d (PROCESS_READY)\n", shell_proc->state);
-    
+
     kprintf("Loading user shell ELF binary...\n");
-    if (process_load_elf(shell_proc, (void*)shell_user_elf) != 0) {
+    if (process_load_elf(shell_proc, (void *)shell_user_elf) != 0)
+    {
         kprintf("✗ Failed to load user shell ELF!\n");
         kprintf("Falling back to kernel shell...\n");
         shell_main();
@@ -78,84 +82,91 @@ void launch_user_shell(void) {
     kprintf("✓ ELF binary loaded successfully\n");
     kprintf("  Entry point: 0x%x\n", shell_proc->eip);
     kprintf("  Page directory: 0x%x\n", shell_proc->pd_phys_base);
-    
+
     // === SCHEDULER TESTING SECTION ===
     kprintf("\n=== Scheduler Testing (PDF 4.2.3) ===\n");
     kprintf("Testing scheduler implementation...\n");
-    
+
     // Verify process table state before scheduler
     kprintf("Process table state before scheduler:\n");
-    for (int i = 0; i < MAX_PROCESSES; i++) {
-        if (process_table[i]) {
-            kprintf("  Process %d: %s, state=%d\n", 
-                   i, process_table[i]->name, process_table[i]->state);
+    for (int i = 0; i < MAX_PROCESSES; i++)
+    {
+        if (process_table[i])
+        {
+            kprintf("  Process %d: %s, state=%d\n",
+                    i, process_table[i]->name, process_table[i]->state);
         }
     }
-    
+
     kprintf("Setting up scheduler...\n");
+    embed_clock(); // Embed clock driver
     scheduler_init();
     kprintf("✓ Scheduler initialized with 1000 Hz timer\n");
     kprintf("✓ Timer interrupt handler installed\n");
     kprintf("✓ PIT configured for preemptive scheduling\n");
-    
+
     // Ensure process is in READY state for scheduler
     shell_proc->state = PROCESS_READY;
     kprintf("✓ User process set to READY state\n");
-    
+
     kprintf("\n=== Starting Preemptive Scheduler ===\n");
     kprintf("Timer interrupts will fire every 1ms\n");
     kprintf("Round Robin scheduling algorithm active\n");
     kprintf("Switching to Ring 3 execution...\n");
-    
+
     // Enable interrupts for scheduler
     __asm__ volatile("sti");
     kprintf("✓ Interrupts enabled\n");
-    
+
     // Add scheduler debug
     kprintf("Triggering first context switch...\n");
-    
+
     // Trigger scheduler to switch to user mode
     scheduler_switch_to_next_process();
-    
+
     // === POST-SCHEDULER EXECUTION ===
     // If we reach here, user process has exited or scheduler returned
     kprintf("\n=== Post-Scheduler Execution ===\n");
     kprintf("Scheduler returned control to kernel\n");
-    
+
     // Check final process states
     kprintf("Final process table state:\n");
-    for (int i = 0; i < MAX_PROCESSES; i++) {
-        if (process_table[i]) {
-            kprintf("  Process %d: %s, state=%d\n", 
-                   i, process_table[i]->name, process_table[i]->state);
+    for (int i = 0; i < MAX_PROCESSES; i++)
+    {
+        if (process_table[i])
+        {
+            kprintf("  Process %d: %s, state=%d\n",
+                    i, process_table[i]->name, process_table[i]->state);
         }
     }
-    
+
     kprintf("\n=== User Process Completed ===\n");
     kprintf("User mode execution finished\n");
     kprintf("Timer interrupt system remains active\n");
-    
+
     // Continue with kernel operations
     kprintf("\n=== Continuing System Operation ===\n");
     kprintf("Switching to kernel mode shell for continued operation...\n");
     kprintf("System features remain fully functional:\n");
     kprintf("• Timer interrupts: Active (1000 Hz)\n");
-    kprintf("• Process management: Ready\n"); 
+    kprintf("• Process management: Ready\n");
     kprintf("• Memory management: Active\n");
     kprintf("• Filesystem: Available\n");
-    
+
     // Run kernel shell
     shell_main();
-    
+
     // System should continue running
     kprintf("Kernel shell terminated - final system halt\n");
-    while(1) __asm__ volatile("hlt");
+    while (1)
+        __asm__ volatile("hlt");
 }
 
 void initialize_hardware_components(void)
 {
-    if (!mem_ready) {
-            // Initialize memory management
+    if (!mem_ready)
+    {
+        // Initialize memory management
         kprintf("\nInitializing memory management...\n");
         memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
         mem_ready = true; // Set memory ready flag
@@ -165,7 +176,6 @@ void initialize_hardware_components(void)
 
     kprintf("OS-2025-kudos: Initializing hardware components\n");
     kprintf("================================================\n");
-
 
     // Initialize DMA
     kprintf("\nInitializing DMA controllers...\n");
@@ -273,7 +283,6 @@ void initialize_hardware_components(void)
 
 //     kprintf("==== Memory Demo Complete ====\n");
 // }
-
 
 // /**
 //  * Simple demo of DMA operations
@@ -536,14 +545,16 @@ void kernel_setup(void)
 {
     // Write directly to serial port for debugging (COM1: 0x3F8)
     // This should work even if VGA/kprintf doesn't
-    const char* debug_msg = "KERNEL STARTED\n";
-    for (int i = 0; debug_msg[i] != '\0'; i++) {
+    const char *debug_msg = "KERNEL STARTED\n";
+    for (int i = 0; debug_msg[i] != '\0'; i++)
+    {
         // Wait for transmit ready
-        while (!(inb(0x3F8 + 5) & 0x20));
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         // Send character
         outb(0x3F8, debug_msg[i]);
     }
-    
+
     // Add direct VGA memory write for early debugging
     char *vga_memory = (char *)0xB8000;
     vga_memory[0] = 'K';
@@ -570,94 +581,107 @@ void kernel_setup(void)
     vga_memory[21] = 0x07;
     vga_memory[22] = 'T';
     vga_memory[23] = 0x07;
-    
+
     // Initialize display first
     framebuffer_clear();
     clear_display();
-    
+
     // Test basic output
     kprintf("OS-2025-kudos Kernel Boot Process\n");
     kprintf("==================================\n");
     kprintf("Step 1: Display initialized\n");
-    
+
     // Write debug messages to serial port throughout boot process
-    const char* debug_step1 = "STEP 1: GDT\n";
-    for (int i = 0; debug_step1[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+    const char *debug_step1 = "STEP 1: GDT\n";
+    for (int i = 0; debug_step1[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_step1[i]);
     }
-    
+
     // Initialize GDT (should already be done but let's be sure)
     kprintf("Step 2: Setting up GDT...\n");
     // load_gdt(&_gdt_gdtr);
     kprintf("Step 3: GDT loaded successfully\n");
     // tss_init(kernel_stack + KERNEL_STACK_SIZE);
-    
-    const char* debug_step2 = "STEP 2: IDT\n";
-    for (int i = 0; debug_step2[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+
+    const char *debug_step2 = "STEP 2: IDT\n";
+    for (int i = 0; debug_step2[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_step2[i]);
     }
-    
+
     // Initialize IDT for interrupts
     kprintf("Step 4: Setting up IDT...\n");
     idt_initialize();
     pic_remap();
     activate_keyboard_interrupt();
     kprintf("Step 5: IDT and interrupts initialized\n");
-    
-    const char* debug_step3 = "STEP 3: MEMORY\n";
-    for (int i = 0; debug_step3[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+
+    const char *debug_step3 = "STEP 3: MEMORY\n";
+    for (int i = 0; debug_step3[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_step3[i]);
     }
-    
+
     // Initialize memory management
     kprintf("Step 6: Initializing memory management...\n");
-    if (!mem_ready) {
+    if (!mem_ready)
+    {
         memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
         mem_ready = true;
     }
     kprintf("Step 7: Memory management ready\n");
 
     paging_init();
-    
-    const char* debug_step4 = "STEP 4: PROCESS\n";
-    for (int i = 0; debug_step4[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+
+    const char *debug_step4 = "STEP 4: PROCESS\n";
+    for (int i = 0; debug_step4[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_step4[i]);
     }
 
     initialize_filesystem_ext2();
-    
+
     // Initialize process management
     kprintf("Step 8: Initializing process management...\n");
     process_init();
     kprintf("Step 9: Process management ready\n");
-    
-    const char* debug_step5 = "STEP 5: SYSCALL\n";
-    for (int i = 0; debug_step5[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+
+    const char *debug_step5 = "STEP 5: SYSCALL\n";
+    for (int i = 0; debug_step5[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_step5[i]);
     }
-    
+
     // Initialize syscall interface
     kprintf("Step 10: Initializing syscall interface...\n");
     syscall_init();
     kprintf("Step 11: Syscall interface ready\n");
-    
+
     kprintf("\n=== KERNEL BOOT SUCCESSFUL ===\n");
-    
-    const char* debug_logo = "DISPLAYING LOGO\n";
-    for (int i = 0; debug_logo[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+
+    const char *debug_logo = "DISPLAYING LOGO\n";
+    for (int i = 0; debug_logo[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_logo[i]);
     }
-    
+
     // Clear screen and display the fancy ASCII logo
     framebuffer_clear();
     clear_display();
-    
+
     // Display the kudOS ASCII logo
     kprintf("                                      ,----..               \n");
     kprintf("      ,-.                            /   /   \\   .--.--.    \n");
@@ -683,27 +707,32 @@ void kernel_setup(void)
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);
     __asm__ volatile("sti");
 
-    const char* debug_wait = "WAITING FOR KEYPRESS\n";
-    for (int i = 0; debug_wait[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+    const char *debug_wait = "WAITING FOR KEYPRESS\n";
+    for (int i = 0; debug_wait[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_wait[i]);
     }
 
     // Wait for a keypress (logo_display_active will be changed by keyboard interrupt)
-    while (logo_display_active) {
+    while (logo_display_active)
+    {
         __asm__ volatile("hlt");
     }
 
-    const char* debug_syscall = "STARTING SYSCALL TESTS\n";
-    for (int i = 0; debug_syscall[i] != '\0'; i++) {
-        while (!(inb(0x3F8 + 5) & 0x20));
+    const char *debug_syscall = "STARTING SYSCALL TESTS\n";
+    for (int i = 0; debug_syscall[i] != '\0'; i++)
+    {
+        while (!(inb(0x3F8 + 5) & 0x20))
+            ;
         outb(0x3F8, debug_syscall[i]);
     }
-    
+
     // Clear screen and start syscall testing
     framebuffer_clear();
     clear_display();
-    
+
     // Now test syscall interface
     launch_user_shell();
 }

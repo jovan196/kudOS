@@ -53,7 +53,7 @@ OBJ = \
 	$(OUTPUT_FOLDER)/context_switch.o \
 	$(OUTPUT_FOLDER)/interrupt_handler.o \
 	$(OUTPUT_FOLDER)/paging_handler.o \
-	$(OUTPUT_FOLDER)/syscall_handler.o \
+	$(OUTPUT_FOLDER)/syscall_handler.o
 
 # Pattern rules
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c
@@ -65,6 +65,14 @@ $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/cpu/%.c
 	@$(CC) $(CFLAGS) -c $< -o $@
 
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/stdlib/%.c
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUTPUT_FOLDER)/%.o : $(USER_DIR)/%.c
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(CC) $(CFLAGS) -c $< -o $@
+
+$(OUTPUT_FOLDER)/%.o : $(USER_DIR)/%.h
 	@mkdir -p $(OUTPUT_FOLDER)
 	@$(CC) $(CFLAGS) -c $< -o $@
 
@@ -95,6 +103,11 @@ $(OUTPUT_FOLDER)/paging_handler.o: $(SOURCE_FOLDER)/page-fault-handler.s
 $(OUTPUT_FOLDER)/syscall_handler.o: $(SOURCE_FOLDER)/syscall-handler.s
 	@mkdir -p $(OUTPUT_FOLDER)
 	@$(ASM) $(AFLAGS) $< -o $@
+
+$(OUTPUT_FOLDER)/crt0.o: $(SOURCE_FOLDER)/crt0.s
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(ASM) $(AFLAGS) $< -o $@
+
 
 build_user:
 	@chmod +x $(USER_BUILD_SH)
@@ -155,3 +168,10 @@ debug: all
 # Clean
 clean:
 	@rm -rf $(OUTPUT_FOLDER)/*.o $(OUTPUT_FOLDER)/kernel $(OUTPUT_FOLDER)/*.iso
+
+# Kompilasi shell_user_binary.h hanya jika ingin digunakan secara terpisah,
+# tapi JANGAN link shell_user_binary.o ke kernel jika sudah di-include sebagai header di kernel.c
+
+# $(OUTPUT_FOLDER)/shell_user_binary.o: $(USER_DIR)/shell_user_binary.h
+#	@mkdir -p $(OUTPUT_FOLDER)
+#	@$(CC) $(CFLAGS) -c -x c $(USER_DIR)/shell_user_binary.h -o $@

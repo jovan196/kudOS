@@ -50,7 +50,10 @@ OBJ = \
 	$(OUTPUT_FOLDER)/syscall.o \
 	$(OUTPUT_FOLDER)/physmem.o \
 	$(OUTPUT_FOLDER)/scheduler.o \
-	$(OUTPUT_FOLDER)/context-switch.o
+	$(OUTPUT_FOLDER)/context_switch.o \
+	$(OUTPUT_FOLDER)/interrupt_handler.o \
+	$(OUTPUT_FOLDER)/paging_handler.o \
+	$(OUTPUT_FOLDER)/syscall_handler.o \
 
 # Pattern rules
 $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/%.c
@@ -77,7 +80,19 @@ $(OUTPUT_FOLDER)/%.o : $(SOURCE_FOLDER)/filesystem/%.c
 # 	@mkdir -p $(OUTPUT_FOLDER)
 # 	@$(CC) $(CFLAGS) -c $< -o $@
 
-$(OUTPUT_FOLDER)/context-switch.o: $(SOURCE_FOLDER)/context-switch.s
+$(OUTPUT_FOLDER)/context_switch.o: $(SOURCE_FOLDER)/context-switch.s
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(ASM) $(AFLAGS) $< -o $@
+
+$(OUTPUT_FOLDER)/interrupt_handler.o: $(SOURCE_FOLDER)/interrupt-handler.s
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(ASM) $(AFLAGS) $< -o $@
+
+$(OUTPUT_FOLDER)/paging_handler.o: $(SOURCE_FOLDER)/page-fault-handler.s
+	@mkdir -p $(OUTPUT_FOLDER)
+	@$(ASM) $(AFLAGS) $< -o $@
+
+$(OUTPUT_FOLDER)/syscall_handler.o: $(SOURCE_FOLDER)/syscall-handler.s
 	@mkdir -p $(OUTPUT_FOLDER)
 	@$(ASM) $(AFLAGS) $< -o $@
 

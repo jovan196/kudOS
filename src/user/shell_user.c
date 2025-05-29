@@ -164,6 +164,7 @@ static void print(const char* str) {
 void _start(void) {
     char buffer[256];
     
+    print("\n");
     print("User-mode shell started!\n");
     print("Running in Ring 3 (User Mode)\n");
     print("Type 'help' for available commands\n\n");
@@ -186,6 +187,7 @@ void _start(void) {
             print("  hello                       - Print hello message\n");
             print("  uname                       - Show system info\n");
 
+            print("  print <message>             - Print a message to the screen buffer\n");
             print("  clear                       - Membersihkan buffer layar\n");
             print("  edit                        - Open text editor (from kernel)\n");
 
@@ -202,6 +204,16 @@ void _start(void) {
         else if (strcmp(buffer, "uname") == 0) {
             print("kudOS v1.0 - User Mode Shell\n");
             print("Developed by Jovandra, Nelson, Jonathan, Natalia, Amira\n");
+        }
+        else if (memcmp(buffer, "print ", 6) == 0) {
+            // Print user message
+            char *msg = buffer + 6;
+            if (strlen(msg) > 0) {
+                print(msg);
+                print("\n");
+            } else {
+                print("Usage: print <message>\n");
+            }
         }
         else if (strcmp(buffer, "clear") == 0) {
             clear_screen();

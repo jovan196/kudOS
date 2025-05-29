@@ -45,7 +45,7 @@ void fs_test_write(const char *name, uint32_t size) {
     
     // Buat request
     struct EXT2DriverRequest req;
-    req.parent_inode = 1;
+    req.parent_inode = 2;
     req.name = (char*)name;
     req.name_len = (uint8_t)strlen(name);
     req.is_directory = false;
@@ -76,7 +76,7 @@ void fs_test_read(const char *name) {
     req.buf = _fs_test_buf;
     req.name = (char*)name;
     req.name_len = (uint8_t)strlen(name);
-    req.parent_inode = 1;
+    req.parent_inode = 2;
     req.buffer_size = BLOCK_SIZE * FS_TEST_BUF_BLOCKS;
     
     kprintf("READ: Attempting to read file '%s'\n", name);
@@ -137,7 +137,7 @@ void fs_test_delete(const char *name, bool is_directory) {
            name, is_directory ? "true" : "false");
     
     struct EXT2DriverRequest req;
-    req.parent_inode = 1;
+    req.parent_inode = 2;
     req.name = (char*)name;
     req.name_len = (uint8_t)strlen(name);
     req.is_directory = is_directory;

@@ -54,3 +54,5 @@ process_context_switch:
 
 
     iret
+
+section .note.GNU-stack

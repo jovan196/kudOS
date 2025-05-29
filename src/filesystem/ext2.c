@@ -85,7 +85,7 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
     kprintf("  First 4 bytes (hex): ");
     for(uint32_t i = 0; i < 4 && i < file_size; i++) {
         uint8_t byte = data[i];
-        kprintf("%02x ", byte);
+        kprintf("0x%x ", byte);
     }
     kprintf("\n");
     
@@ -124,7 +124,7 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
                 // Verifikasi hasil copy
                 kprintf("Block data (first 4 bytes): ");
                 for(uint32_t j = 0; j < 4 && j < bytes_to_write; j++) {
-                    kprintf("%02x ", block_buf.buf[j]);
+                    kprintf("0x%x ", block_buf.buf[j]);
                 }
                 kprintf("\n");
                 
@@ -170,7 +170,7 @@ void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t paren
     
     kprintf("INIT_DIRECTORY_TABLE: Buffer cleared. First 8 bytes: ");
     for(uint32_t i = 0; i < 8; i++) {
-        kprintf("%02x ", buffer.buf[i]);
+        kprintf("%2x ", buffer.buf[i]);
     }
     kprintf("\n");
 
@@ -196,7 +196,7 @@ void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t paren
 
     kprintf("INIT_DIRECTORY_TABLE: Directory entries created. Buffer check: ");
     for(uint32_t i = 0; i < 16; i++) {
-        kprintf("%02x ", buffer.buf[i]);
+        kprintf("0x%x ", buffer.buf[i]);
     }
     kprintf("\n");
 
@@ -409,7 +409,7 @@ int8_t write(struct EXT2DriverRequest *request) {
         kprintf("WRITE DEBUG: Buffer contents when entering write():\n");
         kprintf("  First 16 bytes: ");
         for(uint32_t i = 0; i < 16 && i < request->buffer_size; i++) {
-            kprintf("%02x ", ((uint8_t*)request->buf)[i]);
+            kprintf("0x%x ", ((uint8_t*)request->buf)[i]);
         }
         kprintf("\n");
         kprintf("  As characters: ");

@@ -34,7 +34,7 @@ void fs_test_write(const char *name, uint32_t size) {
     kprintf("  Address: %p\n", write_buffer);
     kprintf("  First 8 bytes: ");
     for (uint32_t i = 0; i < 8 && i < size; i++) {
-        kprintf("%02x ", write_buffer[i]);
+        kprintf("0x%x ", write_buffer[i]);
     }
     kprintf("\n");
     kprintf("  As string: \"");
@@ -89,7 +89,7 @@ void fs_test_read(const char *name) {
         // Debug: tampilkan buffer dalam format hex dan char
         kprintf("Buffer contents (hex): ");
         for (uint32_t i = 0; i < 16 && i < req.buffer_size; i++) {
-            kprintf("%02x ", ((uint8_t*)req.buf)[i]);
+            kprintf("0x%x ", ((uint8_t*)req.buf)[i]);
         }
         kprintf("\n");
         
@@ -290,13 +290,13 @@ void test_buffer_simple() {
     _fs_test_buf[2] = 0x41;
     _fs_test_buf[3] = 0x41;
     
-    kprintf("Manual set result: %02x %02x %02x %02x\n",
+    kprintf("Manual set result: 0x%x 0x%x 0x%x 0x%x\n",
            _fs_test_buf[0], _fs_test_buf[1], _fs_test_buf[2], _fs_test_buf[3]);
     
     // Test 2: memset test
     kprintf("Test 2: memset operations\n");
     memset(_fs_test_buf, 0x41, 8);
-    kprintf("After memset: %02x %02x %02x %02x %02x %02x %02x %02x\n",
+    kprintf("After memset: 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x\n",
            _fs_test_buf[0], _fs_test_buf[1], _fs_test_buf[2], _fs_test_buf[3],
            _fs_test_buf[4], _fs_test_buf[5], _fs_test_buf[6], _fs_test_buf[7]);
     

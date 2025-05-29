@@ -58,7 +58,7 @@ void test_memory_volatility(void) {
     kprintf("Guard page verification: %s\n", guard_valid ? "PASSED" : "FAILED");
     if (!guard_valid) {
         kprintf("ERROR: Guard page corruption detected!\n");
-        kprintf("Expected: 0xDE, Found: start=0x%02x, end=0x%02x\n",
+        kprintf("Expected: 0xDE, Found: start=0x0x%x, end=0x0x%x\n",
                guard_start[0], guard_end[0]);
     }
     
@@ -100,7 +100,7 @@ void test_memory_volatility(void) {
     // Print first few bytes to verify data
     kprintf("  Initial bytes: ");
     for (int i = 0; i < 4; i++) {
-        kprintf("%02x ", (unsigned int)volatile_mem->data[i]);
+        kprintf("0x%x ", (unsigned int)volatile_mem->data[i]);
     }
     kprintf("\n");
     
@@ -115,7 +115,7 @@ void test_memory_volatility(void) {
     // Verify data contents
     kprintf("  Current bytes:     ");
     for (int i = 0; i < 4; i++) {
-        kprintf("%02x ", (unsigned int)volatile_mem->data[i]);
+        kprintf("0x%x ", (unsigned int)volatile_mem->data[i]);
     }
     kprintf("\n  Expected bytes:    00 01 02 03\n");
     
@@ -234,7 +234,7 @@ void test_dma_transfer(void) {
     for (int i = 0; i < 1024; i++) {
         if (dst_ptr[i] != src_ptr[i]) {
             success = false;
-            kprintf("Mismatch at offset %d: expected %02x, got %02x\n",
+            kprintf("Mismatch at offset %d: expected 0x%x, got 0x%x\n",
                    i, src_ptr[i], dst_ptr[i]);
             break;
         }

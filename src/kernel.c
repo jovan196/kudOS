@@ -325,7 +325,7 @@ void initialize_hardware_components(void)
 //         if (dst_ptr[i] != src_ptr[i])
 //         {
 //             success = false;
-//             kprintf("Mismatch at offset %d: expected %02x, got %02x\n",
+//             kprintf("Mismatch at offset %d: expected 0x%x, got 0x%x\n",
 //                    i, src_ptr[i], dst_ptr[i]);
 //             break;
 //         }
@@ -371,7 +371,7 @@ void initialize_hardware_components(void)
 //         kprintf("  Class:    %s\n", pci_get_device_class_string(info->class_code));
 //         kprintf("  Vendor:   0x%04x\n", info->vendor_id);
 //         kprintf("  Device:   0x%04x\n", info->device_id);
-//         kprintf("  Revision: 0x%02x\n", info->revision);
+//         kprintf("  Revision: 0x0x%x\n", info->revision);
 //         kprintf("  IRQ Line: %d\n", info->interrupt_line);
 
 //         // Display BAR information
@@ -442,13 +442,13 @@ void initialize_hardware_components(void)
 //     kprintf("  MD5:     ");
 //     for (int i = 0; i < 4; i++)
 //     {
-//         kprintf("%02x", md5_result[i]);
+//         kprintf("0x%x", md5_result[i]);
 //     }
 //     kprintf("...\n");
 //     kprintf("  SHA-256: ");
 //     for (int i = 0; i < 4; i++)
 //     {
-//         kprintf("%02x", sha256_result[i]);
+//         kprintf("0x%x", sha256_result[i]);
 //     }
 //     kprintf("...\n");
 
@@ -674,10 +674,10 @@ void kernel_setup(void)
     kprintf("'--'       `--`----'    \\   \\  /      `---`                 \n");
     kprintf("                         `----'                             \n");
     kprintf("\n");
-    kprintf("                    Welcome to OS-2025-kudos!\n");
+    kprintf("                    Welcome to kudOS!\n");
     kprintf("              A modern operating system with syscall support\n");
     kprintf("\n");
-    kprintf("Press any key to continue to syscall testing...\n");
+    kprintf("Press any key to continue...\n");
 
     // Set up keyboard interrupt for logo interaction
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);

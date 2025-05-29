@@ -1,3 +1,11 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/RYoGTaJ4)
-# Template Dasar IF2130 - 2025
-Template dasar untuk IF2130 - Sistem Operasi 2025
+# kudOS
+
+## Contributors
+
+|  NIM   |          Nama          | Kontribusi |
+|--------|------------------------|------------|
+|13523132|Jonathan Levi           |<ul><li>3.1. Paging</li> <li>4.2. Scheduler</li></ul>|
+|13523141|Jovandra Otniel P. S.   |<ul><li>Ch. 0 - Toolchain, Kernel, GDT</li> <li>Ch. 1 - Framebuffer, Interrupt, Driver</li> <li>3.2. User Mode</li> <li>3.3. Shell</li> <li>4.1 Process</li> <li>Debugging kode</li></ul>|
+|13523143|Amira Izani             |<ul><li> 2.4. FS: Design of EXT2</li> <li>2.5. FS: Initializer</li> <li>2.6. FS: Crud</li></ul>|
+|13523150|Benedictus Nelson       |<ul><li>2.3. Volatile & Non-Volatile Memory</li> <li>4.3 Multitasking</li></ul>|
+|13523157|Natalia Desiany Nursimin|<ul><li>2.4. FS: Design of EXT2</li> <li>Debugging kode</li></ul>|

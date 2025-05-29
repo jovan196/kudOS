@@ -56,7 +56,7 @@ page_directory_t* paging_create_directory(uint32_t *out_phys_base) {
 
     // (Opsional) Nanti bisa override entri 0–767 untuk segment user,
     // tapi minimal PD 0–1023 sudah ada mapping kernel seluruhnya.
-    printf("New PD at phys=0x%x, virt=0x%x\n", phys, (uint32_t)dir);
+    kprintf("New PD at phys=0x%x, virt=0x%x\n", phys, (uint32_t)dir);
     
     return dir;
 }
@@ -127,7 +127,7 @@ uint32_t paging_get_physical_address(page_directory_t* dir, uint32_t virtual_add
 
 // Initialize paging for kernel
 void paging_init(void) {
-    printf("Initializing paging subsystem...\n");
+    kprintf("Initializing paging subsystem...\n");
     
     // Allocate kernel page directory (physical frame → phys_pd)
     uint32_t frame  = frame_alloc();
@@ -175,7 +175,7 @@ void paging_init(void) {
     // Enable paging
     paging_enable();
     
-    printf("Paging enabled with higher-half kernel mapping\n");
+    kprintf("Paging enabled with higher-half kernel mapping\n");
     
     // After paging is enabled, we should jump to higher half
     // This requires updating kernel code to use higher addresses
@@ -193,18 +193,18 @@ void page_fault_handler(struct InterruptFrame* frame) {
     int reserved = frame->error_code & 0x8;  // Reserved bits set
     int fetch = frame->error_code & 0x10;    // Instruction fetch
     
-    printf("\n!!! PAGE FAULT !!!\n");
-    printf("Faulting address: 0x%x\n", faulting_address);
-    printf("Error code: 0x%x\n", frame->error_code);
-    printf("  [%s] %s %s %s %s\n",
+    kprintf("\n!!! PAGE FAULT !!!\n");
+    kprintf("Faulting address: 0x%x\n", faulting_address);
+    kprintf("Error code: 0x%x\n", frame->error_code);
+    kprintf("  [%s] %s %s %s %s\n",
            present ? "present" : "not present",
            write ? "write" : "read",
            user ? "user-mode" : "kernel-mode",
            reserved ? "reserved" : "",
            fetch ? "instruction-fetch" : "");
-    printf("EIP: 0x%x\n", frame->eip);
+    kprintf("EIP: 0x%x\n", frame->eip);
     
     // For now, panic
-    printf("System halted.\n");
+    kprintf("System halted.\n");
     while(1);
 }

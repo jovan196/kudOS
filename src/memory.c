@@ -41,7 +41,7 @@ void memory_init(memory_map_entry_t* mmap, uint32_t mmap_entries)
     free_memory = total_memory;
     physmem_init(mmap, mmap_entries);   /* init helper utk frame_alloc */
 
-    printf("Memory: %llu MB total\n", total_memory>>20);
+    kprintf("Memory: %llu MB total\n", total_memory>>20);
 }
 
 
@@ -58,10 +58,10 @@ uint64_t memory_get_free() {
 }
 
 void memory_dump_stats() {
-    printf("Memory Statistics:\n");
-    printf("  Total: %llu bytes (%llu MB)\n", total_memory, total_memory / (1024*1024));
-    printf("  Used:  %llu bytes (%llu MB)\n", used_memory, used_memory / (1024*1024));
-    printf("  Free:  %llu bytes (%llu MB)\n", free_memory, free_memory / (1024*1024));
+    kprintf("Memory Statistics:\n");
+    kprintf("  Total: %llu bytes (%llu MB)\n", total_memory, total_memory / (1024*1024));
+    kprintf("  Used:  %llu bytes (%llu MB)\n", used_memory, used_memory / (1024*1024));
+    kprintf("  Free:  %llu bytes (%llu MB)\n", free_memory, free_memory / (1024*1024));
 }
 
 

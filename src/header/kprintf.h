@@ -1,7 +1,7 @@
 #ifndef _KPRINTF_H
 #define _KPRINTF_H
 
-void printf(const char *format, ...);
+void kprintf(const char *format, ...);
 void kputchar(char c);
 
 /**

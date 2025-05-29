@@ -278,7 +278,7 @@ void kputchar(char c) {
     update_hardware_cursor();
 }
 
-void printf(const char *fmt, ...)
+void kprintf(const char *fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);

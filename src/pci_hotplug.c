@@ -35,7 +35,7 @@ static const char* _pci_class_names[] = {
  * Print formatted device info
  */
 void print_pci_device(pci_device_info_t* device) {
-    printf("  PCI %02x:%02x.%x: Vendor=%04x Device=%04x Class=%02x Subclass=%02x\n", 
+    kprintf("  PCI %02x:%02x.%x: Vendor=%04x Device=%04x Class=%02x Subclass=%02x\n", 
            device->bus, device->device, device->function,
            device->vendor_id, device->device_id,
            device->class_code, device->subclass_code);
@@ -47,7 +47,7 @@ void print_pci_device(pci_device_info_t* device) {
 void pci_hotplug_init(void) { 
     _device_count = 0;
     _initial_scan_done = false;
-    printf("PCI hotplug subsystem initialized\n");
+    kprintf("PCI hotplug subsystem initialized\n");
 }
 
 /**
@@ -253,9 +253,9 @@ void pci_hotplug_poll(void) {
                     
                     // Only print during initial scan
                     if (!_initial_scan_done) {
-                        printf("PCI device at %02x:%02x.%x\n", bus, dev, func);
-                        printf("  Vendor: %04x, Device: %04x\n", vendor, device_id);
-                        printf("  Class: %s (%02x)\n", 
+                        kprintf("PCI device at %02x:%02x.%x\n", bus, dev, func);
+                        kprintf("  Vendor: %04x, Device: %04x\n", vendor, device_id);
+                        kprintf("  Class: %s (%02x)\n", 
                                pci_get_device_class_string(_devices[_device_count].class_code),
                                _devices[_device_count].class_code);
                     }
@@ -272,7 +272,7 @@ void pci_hotplug_poll(void) {
     
     // Only print during initial scan
     if (!_initial_scan_done) {
-        printf("\nInitial PCI scan complete - Found %d devices\n", _device_count);
+        kprintf("\nInitial PCI scan complete - Found %d devices\n", _device_count);
         _initial_scan_done = true;
     }
 }

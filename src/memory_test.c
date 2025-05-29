@@ -22,24 +22,24 @@ static uint32_t calculate_checksum(uint8_t* data, size_t size) {
 }
 
 void test_memory_volatility(void) {
-    printf("\n=== Testing Memory Volatility ===\n");
+    kprintf("\n=== Testing Memory Volatility ===\n");
     
     // Check memory system initialization
     if (memory_get_total() == 0) {
-        printf("Error: Memory system not initialized!\n");
+        kprintf("Error: Memory system not initialized!\n");
         return;
     }
     
-    printf("Memory status before test:\n");
+    kprintf("Memory status before test:\n");
     memory_dump_stats();
     
     // Start with a small test allocation (4KB)
     size_t alloc_size = 4096;
-    printf("\nTrying to allocate %u bytes...\n", (uint32_t)alloc_size);
+    kprintf("\nTrying to allocate %u bytes...\n", (uint32_t)alloc_size);
     
     void* test_ptr = kmalloc(alloc_size);
     if (!test_ptr) {
-        printf("Initial 4KB allocation failed - memory system may be broken\n");
+        kprintf("Initial 4KB allocation failed - memory system may be broken\n");
         return;
     }
     
@@ -55,31 +55,31 @@ void test_memory_volatility(void) {
         }
     }
     
-    printf("Guard page verification: %s\n", guard_valid ? "PASSED" : "FAILED");
+    kprintf("Guard page verification: %s\n", guard_valid ? "PASSED" : "FAILED");
     if (!guard_valid) {
-        printf("ERROR: Guard page corruption detected!\n");
-        printf("Expected: 0xDE, Found: start=0x%02x, end=0x%02x\n",
+        kprintf("ERROR: Guard page corruption detected!\n");
+        kprintf("Expected: 0xDE, Found: start=0x%02x, end=0x%02x\n",
                guard_start[0], guard_end[0]);
     }
     
     // Free test allocation
     kfree(test_ptr);
-    printf("Basic allocation test passed\n");
+    kprintf("Basic allocation test passed\n");
     
     // Try the full test
     alloc_size = ((sizeof(test_data_t) + 4095) / 4096) * 4096;
-    printf("\nAllocating main test buffer (%u bytes)...\n", (uint32_t)alloc_size);
+    kprintf("\nAllocating main test buffer (%u bytes)...\n", (uint32_t)alloc_size);
     
     test_data_t* volatile_mem = (test_data_t*)kmalloc(alloc_size);
     if (!volatile_mem) {
-        printf("Failed to allocate volatile memory\n");
+        kprintf("Failed to allocate volatile memory\n");
         return;
     }
     
-    printf("Successfully allocated memory at 0x%08x\n", (unsigned int)volatile_mem);
+    kprintf("Successfully allocated memory at 0x%08x\n", (unsigned int)volatile_mem);
     
     // Print memory region info
-    printf("Memory region: 0x%08x to 0x%08x (size: %u bytes)\n",
+    kprintf("Memory region: 0x%08x to 0x%08x (size: %u bytes)\n",
            (unsigned int)volatile_mem,
            (unsigned int)((char*)volatile_mem + alloc_size - 1),
            (unsigned int)alloc_size);
@@ -92,46 +92,46 @@ void test_memory_volatility(void) {
     }
     volatile_mem->checksum = calculate_checksum(volatile_mem->data, 1024);
     
-    printf("Test data written to RAM:\n");
-    printf("  Magic value: 0x%08x\n", (unsigned int)volatile_mem->magic);
-    printf("  Data range: 1024 bytes initialized\n");
-    printf("  Checksum:   0x%08x\n", (unsigned int)volatile_mem->checksum);
+    kprintf("Test data written to RAM:\n");
+    kprintf("  Magic value: 0x%08x\n", (unsigned int)volatile_mem->magic);
+    kprintf("  Data range: 1024 bytes initialized\n");
+    kprintf("  Checksum:   0x%08x\n", (unsigned int)volatile_mem->checksum);
     
     // Print first few bytes to verify data
-    printf("  Initial bytes: ");
+    kprintf("  Initial bytes: ");
     for (int i = 0; i < 4; i++) {
-        printf("%02x ", (unsigned int)volatile_mem->data[i]);
+        kprintf("%02x ", (unsigned int)volatile_mem->data[i]);
     }
-    printf("\n");
+    kprintf("\n");
     
     // Read back and verify
     uint32_t verify_sum = calculate_checksum(volatile_mem->data, 1024);
-    printf("\nVerifying RAM data:\n");
-    printf("  Original checksum: 0x%08x\n", (unsigned int)volatile_mem->checksum);
-    printf("  Current checksum:  0x%08x\n", (unsigned int)verify_sum);
-    printf("  Magic value:       0x%08x\n", (unsigned int)volatile_mem->magic);
-    printf("  Expected magic:    0xDEADBEEF\n");
+    kprintf("\nVerifying RAM data:\n");
+    kprintf("  Original checksum: 0x%08x\n", (unsigned int)volatile_mem->checksum);
+    kprintf("  Current checksum:  0x%08x\n", (unsigned int)verify_sum);
+    kprintf("  Magic value:       0x%08x\n", (unsigned int)volatile_mem->magic);
+    kprintf("  Expected magic:    0xDEADBEEF\n");
     
     // Verify data contents
-    printf("  Current bytes:     ");
+    kprintf("  Current bytes:     ");
     for (int i = 0; i < 4; i++) {
-        printf("%02x ", (unsigned int)volatile_mem->data[i]);
+        kprintf("%02x ", (unsigned int)volatile_mem->data[i]);
     }
-    printf("\n  Expected bytes:    00 01 02 03\n");
+    kprintf("\n  Expected bytes:    00 01 02 03\n");
     
     bool data_valid = (verify_sum == volatile_mem->checksum && 
                       volatile_mem->magic == 0xDEADBEEF);
     
-    printf("Data verification: %s\n", data_valid ? "PASS" : "FAIL");
+    kprintf("Data verification: %s\n", data_valid ? "PASS" : "FAIL");
     
     if (!data_valid) {
-        printf("Memory corruption detected - skipping disk write\n");
+        kprintf("Memory corruption detected - skipping disk write\n");
         kfree(volatile_mem);
         return;
     }
     
     // Store to non-volatile storage
-    printf("\nPreparing disk write...\n");
+    kprintf("\nPreparing disk write...\n");
     uint32_t storage_lba = 100; // Reserved area
     struct BlockBuffer buffer;
     
@@ -140,26 +140,26 @@ void test_memory_volatility(void) {
     
     // Careful copy of test data
     if (sizeof(test_data_t) > sizeof(buffer.buf)) {
-        printf("Error: Test data too large for disk buffer\n");
+        kprintf("Error: Test data too large for disk buffer\n");
         kfree(volatile_mem);
         return;
     }
     
-    printf("Copying %u bytes to disk buffer...\n", (uint32_t)sizeof(test_data_t));
+    kprintf("Copying %u bytes to disk buffer...\n", (uint32_t)sizeof(test_data_t));
     memcpy(buffer.buf, volatile_mem, sizeof(test_data_t));
     
     // Verify buffer contents before write
     test_data_t* verify = (test_data_t*)buffer.buf;
     if (verify->magic != 0xDEADBEEF) {
-        printf("Error: Buffer corrupted before disk write\n");
+        kprintf("Error: Buffer corrupted before disk write\n");
         kfree(volatile_mem);
         return;
     }
     
-    printf("Writing to disk LBA %u...\n", storage_lba);
+    kprintf("Writing to disk LBA %u...\n", storage_lba);
     fs_cache_write(storage_lba, &buffer);
     
-    printf("Write complete, verifying...\n");
+    kprintf("Write complete, verifying...\n");
     
     // Read back and verify disk contents
     struct BlockBuffer verify_buf;
@@ -169,28 +169,28 @@ void test_memory_volatility(void) {
     bool disk_valid = (disk_data->magic == 0xDEADBEEF &&
                       disk_data->checksum == volatile_mem->checksum);
     
-    printf("\nDisk verification:\n");
-    printf("  Magic value: 0x%08x %s\n", disk_data->magic,
+    kprintf("\nDisk verification:\n");
+    kprintf("  Magic value: 0x%08x %s\n", disk_data->magic,
            disk_data->magic == 0xDEADBEEF ? "(correct)" : "(wrong)");
-    printf("  Checksum:   0x%08x %s\n", disk_data->checksum,
+    kprintf("  Checksum:   0x%08x %s\n", disk_data->checksum,
            disk_data->checksum == volatile_mem->checksum ? "(correct)" : "(wrong)");
     
-    printf("\nDisk write status: %s\n", disk_valid ? "SUCCESS" : "FAILED");
+    kprintf("\nDisk write status: %s\n", disk_valid ? "SUCCESS" : "FAILED");
     
     // Clean up
-    printf("\nFreeing test memory...\n");
+    kprintf("\nFreeing test memory...\n");
     kfree(volatile_mem);
 }
 
 void test_dma_transfer(void) {
-    printf("\n=== Testing DMA Transfer ===\n");
+    kprintf("\n=== Testing DMA Transfer ===\n");
     
     // Allocate source and destination buffers
     void* src = kmalloc(1024);
     void* dst = kmalloc(1024);
     
     if (!src || !dst) {
-        printf("Failed to allocate memory for DMA test\n");
+        kprintf("Failed to allocate memory for DMA test\n");
         if (src) kfree(src);
         if (dst) kfree(dst);
         return;
@@ -205,19 +205,19 @@ void test_dma_transfer(void) {
     // Zero destination buffer
     memset(dst, 0, 1024);
     
-    printf("Source buffer initialized with test pattern\n");
+    kprintf("Source buffer initialized with test pattern\n");
     
     // Perform DMA transfer
-    printf("Starting DMA transfer... ");
+    kprintf("Starting DMA transfer... ");
     
     // Set up DMA channel 1 for memory-to-memory transfer
     if (!dma_channel_initialize(DMA_CHANNEL_1)) {
-        printf("Failed to initialize DMA channel\n");
+        kprintf("Failed to initialize DMA channel\n");
         return;
     }
     
     if (!dma_set_address(DMA_CHANNEL_1, dst, 1024, true)) {
-        printf("Failed to set DMA address\n");
+        kprintf("Failed to set DMA address\n");
         return;
     }
     
@@ -226,7 +226,7 @@ void test_dma_transfer(void) {
     // Simulate transfer (in real hardware this would happen in background)
     memcpy(dst, src, 1024);
     
-    printf("Transfer complete!\n");
+    kprintf("Transfer complete!\n");
     
     // Verify transfer
     bool success = true;
@@ -234,13 +234,13 @@ void test_dma_transfer(void) {
     for (int i = 0; i < 1024; i++) {
         if (dst_ptr[i] != src_ptr[i]) {
             success = false;
-            printf("Mismatch at offset %d: expected %02x, got %02x\n",
+            kprintf("Mismatch at offset %d: expected %02x, got %02x\n",
                    i, src_ptr[i], dst_ptr[i]);
             break;
         }
     }
     
-    printf("DMA transfer verification: %s\n", 
+    kprintf("DMA transfer verification: %s\n", 
            success ? "SUCCESS" : "FAILED");
     
     // Clean up
@@ -249,12 +249,12 @@ void test_dma_transfer(void) {
 }
 
 void run_memory_tests(void) {
-    printf("\nRunning Memory Subsystem Tests\n");
-    printf("===============================\n");
+    kprintf("\nRunning Memory Subsystem Tests\n");
+    kprintf("===============================\n");
     
     test_memory_volatility();
     test_dma_transfer();
     
-    printf("\nMemory tests complete!\n");
-    printf("===============================\n");
+    kprintf("\nMemory tests complete!\n");
+    kprintf("===============================\n");
 }

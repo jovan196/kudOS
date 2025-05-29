@@ -46,34 +46,34 @@ static memory_map_entry_t memory_map[] = {
 };
 
 void launch_user_shell(void) {
-    printf("\nInitializing process management...\n");
+    kprintf("\nInitializing process management...\n");
     process_init();
     
-    printf("Initializing syscall interface...\n");
+    kprintf("Initializing syscall interface...\n");
     syscall_init();
     
-    printf("Creating user shell process...\n");
+    kprintf("Creating user shell process...\n");
     process_t* shell_proc = process_create("user_shell");
     if (!shell_proc) {
-        printf("Failed to create shell process!\n");
+        kprintf("Failed to create shell process!\n");
         while(1) __asm__ volatile("hlt");
     }
     
-    printf("Loading user shell ELF binary...\n");
+    kprintf("Loading user shell ELF binary...\n");
     // Load the embedded shell binary
     if (process_load_elf(shell_proc, (void*)shell_user_elf) != 0) {
-        printf("Failed to load user shell ELF!\n");
+        kprintf("Failed to load user shell ELF!\n");
         while(1) __asm__ volatile("hlt");
     }
     
-    printf("Launching user shell in Ring 3...\n");
-    printf("=== SWITCHING TO USER MODE ===\n\n");
+    kprintf("Launching user shell in Ring 3...\n");
+    kprintf("=== SWITCHING TO USER MODE ===\n\n");
     
     // Launch the user process
     process_launch_user(shell_proc);
     
     // Should not reach here
-    printf("ERROR: Returned from user mode!\n");
+    kprintf("ERROR: Returned from user mode!\n");
     while(1) __asm__ volatile("hlt");
 }
 
@@ -81,39 +81,39 @@ void initialize_hardware_components(void)
 {
     if (!mem_ready) {
             // Initialize memory management
-        printf("\nInitializing memory management...\n");
+        kprintf("\nInitializing memory management...\n");
         memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
         mem_ready = true; // Set memory ready flag
     }
     // Clear screen again after logo
     clear_display();
 
-    printf("OS-2025-kudos: Initializing hardware components\n");
-    printf("================================================\n");
+    kprintf("OS-2025-kudos: Initializing hardware components\n");
+    kprintf("================================================\n");
 
 
     // Initialize DMA
-    printf("\nInitializing DMA controllers...\n");
+    kprintf("\nInitializing DMA controllers...\n");
     dma_init();
 
     // Initialize PCI hotplug
-    printf("\nInitializing PCI subsystem...\n");
+    kprintf("\nInitializing PCI subsystem...\n");
     pci_hotplug_init();
     pci_hotplug_poll(); // Initial verbose scan, will set _initial_scan_done
 
     // Initialize filesystem cache
-    printf("\nInitializing filesystem cache...\n");
+    kprintf("\nInitializing filesystem cache...\n");
     fs_cache_init();
 
     // Run a forensic self-test
-    // printf("\nInitializing forensic subsystem...\n");
+    // kprintf("\nInitializing forensic subsystem...\n");
     // uint8_t test_data[] = "OS-2025-kudos forensic self-test";
     // uint32_t crc_result = 0;
     // forensic_crc32(test_data, sizeof(test_data) - 1, &crc_result);
-    // printf("Forensic self-test CRC32: 0x%08x\n", crc_result);
+    // kprintf("Forensic self-test CRC32: 0x%08x\n", crc_result);
 
-    printf("\nHardware initialization complete!\n");
-    printf("================================================\n");
+    kprintf("\nHardware initialization complete!\n");
+    kprintf("================================================\n");
 }
 
 // Demo functions for testing our components
@@ -123,17 +123,17 @@ void initialize_hardware_components(void)
  */
 // void demo_memory_volatility(void)
 // {
-//     printf("\n==== Memory Management Demo ====\n");
+//     kprintf("\n==== Memory Management Demo ====\n");
 
 //     // Allocate some volatile memory
 //     void *volatile_mem = memory_alloc(4096);
 //     if (!volatile_mem)
 //     {
-//         printf("Failed to allocate volatile memory!\n");
+//         kprintf("Failed to allocate volatile memory!\n");
 //         return;
 //     }
 
-//     printf("Allocated 4KB volatile memory at: 0x%08x\n", (uint32_t)volatile_mem);
+//     kprintf("Allocated 4KB volatile memory at: 0x%08x\n", (uint32_t)volatile_mem);
 
 //     // Write a pattern to the volatile memory
 //     uint8_t *mem_ptr = (uint8_t *)volatile_mem;
@@ -142,22 +142,22 @@ void initialize_hardware_components(void)
 //         mem_ptr[i] = (i % 256);
 //     }
 
-//     printf("Memory pattern written\n");
+//     kprintf("Memory pattern written\n");
 
 //     // Calculate a checksum to verify data later
 //     uint32_t volatile_crc;
 //     forensic_crc32(volatile_mem, 4096, &volatile_crc);
-//     printf("Volatile memory checksum: 0x%08x\n", volatile_crc);
+//     kprintf("Volatile memory checksum: 0x%08x\n", volatile_crc);
 
 //     // Persistently store the data (non-volatile storage)
-//     printf("Saving to non-volatile storage... ");
+//     kprintf("Saving to non-volatile storage... ");
 //     // PERBAIKAN: Gunakan LBA yang jauh dari area EXT2 (mulai dari LBA 1000)
 //     uint32_t storage_lba = 1000; // Use a reserved area for demo - JAUH dari EXT2
 //     forensic_dump_memory(volatile_mem, 4096, storage_lba);
-//     printf("Done!\n");
+//     kprintf("Done!\n");
 
 //     // Corrupt the volatile memory to show volatility
-//     printf("Corrupting volatile memory... ");
+//     kprintf("Corrupting volatile memory... ");
 //     for (int i = 0; i < 4096; i++)
 //     {
 //         mem_ptr[i] = 0xAA;
@@ -165,10 +165,10 @@ void initialize_hardware_components(void)
 
 //     uint32_t corrupted_crc;
 //     forensic_crc32(volatile_mem, 4096, &corrupted_crc);
-//     printf("Done! New checksum: 0x%08x\n", corrupted_crc);
+//     kprintf("Done! New checksum: 0x%08x\n", corrupted_crc);
 
 //     // Restore from non-volatile storage
-//     printf("Restoring from non-volatile storage... ");
+//     kprintf("Restoring from non-volatile storage... ");
 
 //     // Read back the data using the filesystem cache (which handles disk I/O)
 //     struct BlockBuffer buffer;
@@ -181,22 +181,22 @@ void initialize_hardware_components(void)
 //     // Verify the restored data
 //     uint32_t restored_crc;
 //     forensic_crc32(volatile_mem, 4096, &restored_crc);
-//     printf("Done! Restored checksum: 0x%08x\n", restored_crc);
+//     kprintf("Done! Restored checksum: 0x%08x\n", restored_crc);
 
 //     if (restored_crc == volatile_crc)
 //     {
-//         printf("Data successfully preserved in non-volatile storage and restored!\n");
+//         kprintf("Data successfully preserved in non-volatile storage and restored!\n");
 //     }
 //     else
 //     {
-//         printf("Data restoration failed - checksums don't match!\n");
+//         kprintf("Data restoration failed - checksums don't match!\n");
 //     }
 
 //     // Free the memory
 //     memory_free(volatile_mem);
-//     printf("Volatile memory released\n");
+//     kprintf("Volatile memory released\n");
 
-//     printf("==== Memory Demo Complete ====\n");
+//     kprintf("==== Memory Demo Complete ====\n");
 // }
 
 
@@ -205,7 +205,7 @@ void initialize_hardware_components(void)
 //  */
 // void demo_dma(void)
 // {
-//     printf("\n==== DMA Demo ====\n");
+//     kprintf("\n==== DMA Demo ====\n");
 
 //     // Allocate source and destination buffers
 //     void *src = memory_alloc(1024);
@@ -213,7 +213,7 @@ void initialize_hardware_components(void)
 
 //     if (!src || !dst)
 //     {
-//         printf("Failed to allocate memory for DMA demo\n");
+//         kprintf("Failed to allocate memory for DMA demo\n");
 //         if (src)
 //             memory_free(src);
 //         if (dst)
@@ -235,13 +235,13 @@ void initialize_hardware_components(void)
 //         dst_ptr[i] = 0;
 //     }
 
-//     printf("Source buffer initialized with pattern\n");
-//     printf("Using DMA to copy 1024 bytes... ");
+//     kprintf("Source buffer initialized with pattern\n");
+//     kprintf("Using DMA to copy 1024 bytes... ");
 
 //     // Use our DMA function to copy
 //     dma_memcpy(dst, src, 1024);
 
-//     printf("Done!\n");
+//     kprintf("Done!\n");
 
 //     // Verify the copy worked correctly
 //     bool success = true;
@@ -250,7 +250,7 @@ void initialize_hardware_components(void)
 //         if (dst_ptr[i] != src_ptr[i])
 //         {
 //             success = false;
-//             printf("Mismatch at offset %d: expected %02x, got %02x\n",
+//             kprintf("Mismatch at offset %d: expected %02x, got %02x\n",
 //                    i, src_ptr[i], dst_ptr[i]);
 //             break;
 //         }
@@ -258,17 +258,17 @@ void initialize_hardware_components(void)
 
 //     if (success)
 //     {
-//         printf("DMA transfer successful - all data copied correctly!\n");
+//         kprintf("DMA transfer successful - all data copied correctly!\n");
 //     }
 //     else
 //     {
-//         printf("DMA transfer failed - data mismatch\n");
+//         kprintf("DMA transfer failed - data mismatch\n");
 //     }
 
 //     // Free memory
 //     memory_free(src);
 //     memory_free(dst);
-//     printf("==== DMA Demo Complete ====\n");
+//     kprintf("==== DMA Demo Complete ====\n");
 // }
 
 // /**
@@ -276,28 +276,28 @@ void initialize_hardware_components(void)
 //  */
 // void demo_pci_hotplug(void)
 // {
-//     printf("\n==== PCI Hotplug & Device Recognition Demo ====\n");
+//     kprintf("\n==== PCI Hotplug & Device Recognition Demo ====\n");
 
 //     // Just display current devices without rescanning
-//     printf("Currently detected PCI devices:\n");
+//     kprintf("Currently detected PCI devices:\n");
 //     for (int i = 0; i < _device_count; i++)
 //     {
 //         print_pci_device(&_devices[i]);
 //     }
 
 //     // Display detailed info for first few devices
-//     printf("\nDetailed information for first few devices:\n");
+//     kprintf("\nDetailed information for first few devices:\n");
 //     int detailed_count = 0;
 //     for (int i = 0; i < _device_count && detailed_count < 4; i++)
 //     {
 //         pci_device_info_t *info = &_devices[i];
 
-//         printf("Device %d:\n", detailed_count++);
-//         printf("  Class:    %s\n", pci_get_device_class_string(info->class_code));
-//         printf("  Vendor:   0x%04x\n", info->vendor_id);
-//         printf("  Device:   0x%04x\n", info->device_id);
-//         printf("  Revision: 0x%02x\n", info->revision);
-//         printf("  IRQ Line: %d\n", info->interrupt_line);
+//         kprintf("Device %d:\n", detailed_count++);
+//         kprintf("  Class:    %s\n", pci_get_device_class_string(info->class_code));
+//         kprintf("  Vendor:   0x%04x\n", info->vendor_id);
+//         kprintf("  Device:   0x%04x\n", info->device_id);
+//         kprintf("  Revision: 0x%02x\n", info->revision);
+//         kprintf("  IRQ Line: %d\n", info->interrupt_line);
 
 //         // Display BAR information
 //         for (int j = 0; j < 6; j++)
@@ -306,13 +306,13 @@ void initialize_hardware_components(void)
 //             {
 //                 bool is_io = info->bar[j] & 1;
 //                 uint32_t addr = info->bar[j] & (is_io ? ~3 : ~15);
-//                 printf("  BAR%d:    0x%08x (%s)\n", j, addr, is_io ? "I/O" : "Memory");
+//                 kprintf("  BAR%d:    0x%08x (%s)\n", j, addr, is_io ? "I/O" : "Memory");
 //             }
 //         }
-//         printf("\n");
+//         kprintf("\n");
 //     }
 
-//     printf("==== PCI Demo Complete ====\n");
+//     kprintf("==== PCI Demo Complete ====\n");
 // }
 
 // /**
@@ -320,14 +320,14 @@ void initialize_hardware_components(void)
 //  */
 // void demo_forensics(void)
 // {
-//     printf("\n==== Digital Forensics Demo ====\n");
+//     kprintf("\n==== Digital Forensics Demo ====\n");
 
 //     // Create some test data with recognizable patterns
 //     const int buffer_size = 4096;
 //     void *test_data = memory_alloc(buffer_size);
 //     if (!test_data)
 //     {
-//         printf("Failed to allocate memory for forensics demo\n");
+//         kprintf("Failed to allocate memory for forensics demo\n");
 //         return;
 //     }
 
@@ -342,15 +342,15 @@ void initialize_hardware_components(void)
 //     const char *signature = "KUDOS_SECRET_DATA_2025";
 //     memcpy(data_ptr + 1024, signature, strlen(signature));
 
-//     printf("Created test data with embedded signature\n");
+//     kprintf("Created test data with embedded signature\n");
 
 //     // 1. Dump the memory to disk (simulating memory acquisition)
 //     // PERBAIKAN: Gunakan LBA yang jauh dari area EXT2
 //     uint32_t forensic_lba = 2000; // JAUH dari EXT2 area
-//     printf("Performing forensic memory dump... ");
+//     kprintf("Performing forensic memory dump... ");
 //     forensic_dump_memory_ex(test_data, buffer_size, forensic_lba,
 //                             "Forensic investigation demo");
-//     printf("Done!\n");
+//     kprintf("Done!\n");
 
 //     // ... rest of the function remains the same ...
 //     // 2. Calculate various hashes (for integrity verification)
@@ -362,23 +362,23 @@ void initialize_hardware_components(void)
 //     forensic_md5(test_data, buffer_size, md5_result);
 //     forensic_sha256(test_data, buffer_size, sha256_result);
 
-//     printf("Forensic hashes calculated:\n");
-//     printf("  CRC32:   0x%08x\n", crc32_result);
-//     printf("  MD5:     ");
+//     kprintf("Forensic hashes calculated:\n");
+//     kprintf("  CRC32:   0x%08x\n", crc32_result);
+//     kprintf("  MD5:     ");
 //     for (int i = 0; i < 4; i++)
 //     {
-//         printf("%02x", md5_result[i]);
+//         kprintf("%02x", md5_result[i]);
 //     }
-//     printf("...\n");
-//     printf("  SHA-256: ");
+//     kprintf("...\n");
+//     kprintf("  SHA-256: ");
 //     for (int i = 0; i < 4; i++)
 //     {
-//         printf("%02x", sha256_result[i]);
+//         kprintf("%02x", sha256_result[i]);
 //     }
-//     printf("...\n");
+//     kprintf("...\n");
 
 //     // 3. Search for signatures in the dumped data
-//     printf("Searching for data signature... ");
+//     kprintf("Searching for data signature... ");
 //     uint32_t found_lba;
 //     uint8_t sig_bytes[20];
 //     memcpy(sig_bytes, signature, strlen(signature));
@@ -388,57 +388,57 @@ void initialize_hardware_components(void)
 
 //     if (result >= 0)
 //     {
-//         printf("Found at LBA %u, offset %d\n", found_lba, result);
+//         kprintf("Found at LBA %u, offset %d\n", found_lba, result);
 //     }
 //     else
 //     {
-//         printf("Not found\n");
+//         kprintf("Not found\n");
 //     }
 
 //     // 4. Encrypt the forensic data
-//     printf("Encrypting forensic data... ");
+//     kprintf("Encrypting forensic data... ");
 //     uint8_t key[] = "KUDOS-ENCRYPTION-KEY-2025";
 //     forensic_encrypt_disk_region(forensic_lba, 8, key, sizeof(key) - 1);
-//     printf("Done!\n");
+//     kprintf("Done!\n");
 
 //     // Verify that the signature is no longer readable
-//     printf("Searching for signature in encrypted data... ");
+//     kprintf("Searching for signature in encrypted data... ");
 //     result = forensic_scan_for_signature(forensic_lba, 8,
 //                                          sig_bytes, strlen(signature),
 //                                          &found_lba);
 
 //     if (result >= 0)
 //     {
-//         printf("Still found at LBA %u, offset %d (unexpected!)\n", found_lba, result);
+//         kprintf("Still found at LBA %u, offset %d (unexpected!)\n", found_lba, result);
 //     }
 //     else
 //     {
-//         printf("Not found (as expected - data is encrypted)\n");
+//         kprintf("Not found (as expected - data is encrypted)\n");
 //     }
 
 //     // 5. Decrypt the forensic data
-//     printf("Decrypting forensic data... ");
+//     kprintf("Decrypting forensic data... ");
 //     forensic_decrypt_disk_region(forensic_lba, 8, key, sizeof(key) - 1);
-//     printf("Done!\n");
+//     kprintf("Done!\n");
 
 //     // Verify that the signature is readable again
-//     printf("Searching for signature in decrypted data... ");
+//     kprintf("Searching for signature in decrypted data... ");
 //     result = forensic_scan_for_signature(forensic_lba, 8,
 //                                          sig_bytes, strlen(signature),
 //                                          &found_lba);
 
 //     if (result >= 0)
 //     {
-//         printf("Found at LBA %u, offset %d (success!)\n", found_lba, result);
+//         kprintf("Found at LBA %u, offset %d (success!)\n", found_lba, result);
 //     }
 //     else
 //     {
-//         printf("Not found (unexpected - decryption failed)\n");
+//         kprintf("Not found (unexpected - decryption failed)\n");
 //     }
 
 //     // Clean up
 //     memory_free(test_data);
-//     printf("==== Forensics Demo Complete ====\n");
+//     kprintf("==== Forensics Demo Complete ====\n");
 // }
 
 void kernel_setup_register_test(void)
@@ -460,7 +460,7 @@ void kernel_setup_gdt_test(void)
 void kernel_setup(void)
 {
     // Write directly to serial port for debugging (COM1: 0x3F8)
-    // This should work even if VGA/printf doesn't
+    // This should work even if VGA/kprintf doesn't
     const char* debug_msg = "KERNEL STARTED\n";
     for (int i = 0; debug_msg[i] != '\0'; i++) {
         // Wait for transmit ready
@@ -501,9 +501,9 @@ void kernel_setup(void)
     clear_display();
     
     // Test basic output
-    printf("OS-2025-kudos Kernel Boot Process\n");
-    printf("==================================\n");
-    printf("Step 1: Display initialized\n");
+    kprintf("OS-2025-kudos Kernel Boot Process\n");
+    kprintf("==================================\n");
+    kprintf("Step 1: Display initialized\n");
     
     // Write debug messages to serial port throughout boot process
     const char* debug_step1 = "STEP 1: GDT\n";
@@ -513,9 +513,9 @@ void kernel_setup(void)
     }
     
     // Initialize GDT (should already be done but let's be sure)
-    printf("Step 2: Setting up GDT...\n");
+    kprintf("Step 2: Setting up GDT...\n");
     // load_gdt(&_gdt_gdtr);
-    printf("Step 3: GDT loaded successfully\n");
+    kprintf("Step 3: GDT loaded successfully\n");
     // tss_init(kernel_stack + KERNEL_STACK_SIZE);
     
     const char* debug_step2 = "STEP 2: IDT\n";
@@ -525,11 +525,11 @@ void kernel_setup(void)
     }
     
     // Initialize IDT for interrupts
-    printf("Step 4: Setting up IDT...\n");
+    kprintf("Step 4: Setting up IDT...\n");
     idt_initialize();
     pic_remap();
     activate_keyboard_interrupt();
-    printf("Step 5: IDT and interrupts initialized\n");
+    kprintf("Step 5: IDT and interrupts initialized\n");
     
     const char* debug_step3 = "STEP 3: MEMORY\n";
     for (int i = 0; debug_step3[i] != '\0'; i++) {
@@ -538,12 +538,12 @@ void kernel_setup(void)
     }
     
     // Initialize memory management
-    printf("Step 6: Initializing memory management...\n");
+    kprintf("Step 6: Initializing memory management...\n");
     if (!mem_ready) {
         memory_init(memory_map, sizeof(memory_map) / sizeof(memory_map[0]));
         mem_ready = true;
     }
-    printf("Step 7: Memory management ready\n");
+    kprintf("Step 7: Memory management ready\n");
 
     paging_init();
     
@@ -556,9 +556,9 @@ void kernel_setup(void)
     initialize_filesystem_ext2();
     
     // Initialize process management
-    printf("Step 8: Initializing process management...\n");
+    kprintf("Step 8: Initializing process management...\n");
     process_init();
-    printf("Step 9: Process management ready\n");
+    kprintf("Step 9: Process management ready\n");
     
     const char* debug_step5 = "STEP 5: SYSCALL\n";
     for (int i = 0; debug_step5[i] != '\0'; i++) {
@@ -567,11 +567,11 @@ void kernel_setup(void)
     }
     
     // Initialize syscall interface
-    printf("Step 10: Initializing syscall interface...\n");
+    kprintf("Step 10: Initializing syscall interface...\n");
     syscall_init();
-    printf("Step 11: Syscall interface ready\n");
+    kprintf("Step 11: Syscall interface ready\n");
     
-    printf("\n=== KERNEL BOOT SUCCESSFUL ===\n");
+    kprintf("\n=== KERNEL BOOT SUCCESSFUL ===\n");
     
     const char* debug_logo = "DISPLAYING LOGO\n";
     for (int i = 0; debug_logo[i] != '\0'; i++) {
@@ -584,25 +584,25 @@ void kernel_setup(void)
     clear_display();
     
     // Display the kudOS ASCII logo
-    printf("                                      ,----..               \n");
-    printf("      ,-.                            /   /   \\   .--.--.    \n");
-    printf("  ,--/ /|                    ,---,  /   .     : /  /    '.  \n");
-    printf(",--. :/ |          ,--,    ,---.'| .   /   ;.  \\  :  /`. /  \n");
-    printf(":  : ' /         ,'_ /|    |   | :.   ;   /  ` ;  |  |--`   \n");
-    printf("|  '  /     .--. |  | :    |   | |;   |  ; \\ ; |  :  ;_     \n");
-    printf("'  |  :   ,'_ /| :  . |  ,--.__| ||   :  | ; | '\\  \\    `.  \n");
-    printf("|  |   \\  |  ' | |  . . /   ,'   |.   |  ' ' ' : `----.   \\ \n");
-    printf("'  : |. \\ |  | ' |  | |.   '  /  |'   ;  \\; /  | __ \\  \\  | \n");
-    printf("|  | ' \\ \\:  | : ;  ; |'   ; |:  | \\   \\  ',  / /  /`--'  / \n");
-    printf("'  : |--' '  :  `--'   \\   | '/  '  ;   :    / '--'.     /  \n");
-    printf(";  |,'    :  ,      .-./   :    :|   \\   \\ .'    `--'---'   \n");
-    printf("'--'       `--`----'    \\   \\  /      `---`                 \n");
-    printf("                         `----'                             \n");
-    printf("\n");
-    printf("                    Welcome to OS-2025-kudos!\n");
-    printf("              A modern operating system with syscall support\n");
-    printf("\n");
-    printf("Press any key to continue to syscall testing...\n");
+    kprintf("                                      ,----..               \n");
+    kprintf("      ,-.                            /   /   \\   .--.--.    \n");
+    kprintf("  ,--/ /|                    ,---,  /   .     : /  /    '.  \n");
+    kprintf(",--. :/ |          ,--,    ,---.'| .   /   ;.  \\  :  /`. /  \n");
+    kprintf(":  : ' /         ,'_ /|    |   | :.   ;   /  ` ;  |  |--`   \n");
+    kprintf("|  '  /     .--. |  | :    |   | |;   |  ; \\ ; |  :  ;_     \n");
+    kprintf("'  |  :   ,'_ /| :  . |  ,--.__| ||   :  | ; | '\\  \\    `.  \n");
+    kprintf("|  |   \\  |  ' | |  . . /   ,'   |.   |  ' ' ' : `----.   \\ \n");
+    kprintf("'  : |. \\ |  | ' |  | |.   '  /  |'   ;  \\; /  | __ \\  \\  | \n");
+    kprintf("|  | ' \\ \\:  | : ;  ; |'   ; |:  | \\   \\  ',  / /  /`--'  / \n");
+    kprintf("'  : |--' '  :  `--'   \\   | '/  '  ;   :    / '--'.     /  \n");
+    kprintf(";  |,'    :  ,      .-./   :    :|   \\   \\ .'    `--'---'   \n");
+    kprintf("'--'       `--`----'    \\   \\  /      `---`                 \n");
+    kprintf("                         `----'                             \n");
+    kprintf("\n");
+    kprintf("                    Welcome to OS-2025-kudos!\n");
+    kprintf("              A modern operating system with syscall support\n");
+    kprintf("\n");
+    kprintf("Press any key to continue to syscall testing...\n");
 
     // Set up keyboard interrupt for logo interaction
     set_interrupt_gate(0x21, keyboard_isr_asm, 0);

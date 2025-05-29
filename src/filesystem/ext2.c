@@ -59,10 +59,10 @@ bool is_empty_storage(void) {
 }
 
 void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t preferred_bgd) {
-    printf("=== ALLOCATE_NODE_BLOCKS DEBUG ===\n");
+    kprintf("=== ALLOCATE_NODE_BLOCKS DEBUG ===\n");
     
     if (ptr == NULL) {
-        printf("ALLOCATE ERROR: Input pointer is NULL!\n");
+        kprintf("ALLOCATE ERROR: Input pointer is NULL!\n");
         return;
     }
     
@@ -75,30 +75,30 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
     uint32_t total_blocks = DISK_SPACE / BLOCK_SIZE;
     uint32_t file_size = node->i_size;
     
-    printf("File size = %u, blocks needed = %u\n", file_size, blocks_needed);
+    kprintf("File size = %u, blocks needed = %u\n", file_size, blocks_needed);
     
     // PERBAIKAN: Gunakan volatile pointer untuk memastikan data dibaca dengan benar
     volatile const uint8_t *data = (volatile const uint8_t *)ptr;
     
     // Debug: Cek data dengan cara yang lebih aman
-    printf("Data check:\n");
-    printf("  First 4 bytes (hex): ");
+    kprintf("Data check:\n");
+    kprintf("  First 4 bytes (hex): ");
     for(uint32_t i = 0; i < 4 && i < file_size; i++) {
         uint8_t byte = data[i];
-        printf("%02x ", byte);
+        kprintf("%02x ", byte);
     }
-    printf("\n");
+    kprintf("\n");
     
-    printf("  First 4 bytes (char): ");
+    kprintf("  First 4 bytes (char): ");
     for(uint32_t i = 0; i < 4 && i < file_size; i++) {
         uint8_t byte = data[i];
         if(byte >= 32 && byte <= 126) {
-            printf("%c", byte);
+            kprintf("%c", byte);
         } else {
-            printf(".");
+            kprintf(".");
         }
     }
-    printf("\n");
+    kprintf("\n");
     
     // Alokasi dan tulis blok
     for (uint32_t i = 0; i < 12 && allocated < blocks_needed; i++) {
@@ -114,7 +114,7 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
                 uint32_t bytes_to_write = (file_size - offset);
                 if (bytes_to_write > BLOCK_SIZE) bytes_to_write = BLOCK_SIZE;
                 
-                printf("Writing block %u: offset=%u, size=%u\n", b, offset, bytes_to_write);
+                kprintf("Writing block %u: offset=%u, size=%u\n", b, offset, bytes_to_write);
                 
                 // PERBAIKAN: Copy dengan memastikan source pointer valid
                 for(uint32_t j = 0; j < bytes_to_write; j++) {
@@ -122,11 +122,11 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
                 }
                 
                 // Verifikasi hasil copy
-                printf("Block data (first 4 bytes): ");
+                kprintf("Block data (first 4 bytes): ");
                 for(uint32_t j = 0; j < 4 && j < bytes_to_write; j++) {
-                    printf("%02x ", block_buf.buf[j]);
+                    kprintf("%02x ", block_buf.buf[j]);
                 }
-                printf("\n");
+                kprintf("\n");
                 
                 (void)write_blocks(&block_buf, b, 1);
                 
@@ -144,17 +144,17 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
     (void)write_blocks(&superblock, 1, 1);
     (void)write_blocks(&bgdt, 2, 1);
     
-    printf("=== ALLOCATE_NODE_BLOCKS DEBUG END ===\n");
+    kprintf("=== ALLOCATE_NODE_BLOCKS DEBUG END ===\n");
 }
 
 // Initialize directory table - FIXED VERSION
 void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t parent_inode) {
-    printf("INIT_DIRECTORY_TABLE: Starting for inode %u\n", inode);
+    kprintf("INIT_DIRECTORY_TABLE: Starting for inode %u\n", inode);
     
     struct BlockBuffer buffer;
     
     // PERBAIKAN CRITICAL: AGGRESSIVE CLEAR - Multiple methods untuk memastikan
-    printf("INIT_DIRECTORY_TABLE: Clearing buffer aggressively...\n");
+    kprintf("INIT_DIRECTORY_TABLE: Clearing buffer aggressively...\n");
     
     // Method 1: memset dengan 0x00
     memset(&buffer, 0x00, sizeof(struct BlockBuffer));
@@ -168,11 +168,11 @@ void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t paren
         ptr[i] = 0x00;
     }
     
-    printf("INIT_DIRECTORY_TABLE: Buffer cleared. First 8 bytes: ");
+    kprintf("INIT_DIRECTORY_TABLE: Buffer cleared. First 8 bytes: ");
     for(uint32_t i = 0; i < 8; i++) {
-        printf("%02x ", buffer.buf[i]);
+        kprintf("%02x ", buffer.buf[i]);
     }
-    printf("\n");
+    kprintf("\n");
 
     // Entry "."
     struct EXT2DirectoryEntry *current_entry = (struct EXT2DirectoryEntry *)buffer.buf;
@@ -194,19 +194,19 @@ void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t paren
     parent_name[0] = '.';
     parent_name[1] = '.';
 
-    printf("INIT_DIRECTORY_TABLE: Directory entries created. Buffer check: ");
+    kprintf("INIT_DIRECTORY_TABLE: Directory entries created. Buffer check: ");
     for(uint32_t i = 0; i < 16; i++) {
-        printf("%02x ", buffer.buf[i]);
+        kprintf("%02x ", buffer.buf[i]);
     }
-    printf("\n");
+    kprintf("\n");
 
     node->i_mode = EXT2_S_IFDIR;
     node->i_size = BLOCK_SIZE;
     node->i_blocks = 1 * SECTORS_PER_BLOCK;
 
-    printf("INIT_DIRECTORY_TABLE: About to call allocate_node_blocks\n");
+    kprintf("INIT_DIRECTORY_TABLE: About to call allocate_node_blocks\n");
     allocate_node_blocks(buffer.buf, node, inode_to_bgd(inode));
-    printf("INIT_DIRECTORY_TABLE: Completed\n");
+    kprintf("INIT_DIRECTORY_TABLE: Completed\n");
 }
 
 // Check if directory is empty
@@ -229,14 +229,14 @@ bool is_directory_empty(uint32_t inode) {
 
 // Allocate new inode
 uint32_t allocate_node(void) {
-    printf("DEBUG allocate_node: Starting inode allocation\n");
+    kprintf("DEBUG allocate_node: Starting inode allocation\n");
 
     struct BlockBuffer inode_bitmap;
     (void)read_blocks(&superblock, 1, 1);
     (void)read_blocks(&bgdt, 2, 1);
 
     if (bgdt.table[0].bg_free_inodes_count == 0) {
-        printf("DEBUG: No free inodes!\n");
+        kprintf("DEBUG: No free inodes!\n");
         return 0;
     }
 
@@ -257,12 +257,12 @@ uint32_t allocate_node(void) {
             (void)write_blocks(&superblock, 1, 1);
 
             uint32_t new_inode = inode_bit + 1;
-            printf("DEBUG: Allocated inode %u successfully\n", new_inode);
+            kprintf("DEBUG: Allocated inode %u successfully\n", new_inode);
             return new_inode;
         }
     }
 
-    printf("DEBUG: No free inodes found\n");
+    kprintf("DEBUG: No free inodes found\n");
     return 0;
 }
 
@@ -314,7 +314,7 @@ int8_t read_directory(struct EXT2DriverRequest *request) {
 
 // Read file
 int8_t read(struct EXT2DriverRequest request) {
-    printf("READ: Starting for file '%.*s'\n", request.name_len, request.name);
+    kprintf("READ: Starting for file '%.*s'\n", request.name_len, request.name);
 
     // Load parent inode
     uint32_t parent_bgd_index = inode_to_bgd(request.parent_inode);
@@ -329,7 +329,7 @@ int8_t read(struct EXT2DriverRequest request) {
     struct EXT2Inode parent_node = inodes[parent_local_index % INODES_PER_TABLE];
     
     if ((parent_node.i_mode & EXT2_S_IFDIR) == 0) {
-        printf("READ: Parent is not directory\n");
+        kprintf("READ: Parent is not directory\n");
         return 4;
     }
 
@@ -354,7 +354,7 @@ int8_t read(struct EXT2DriverRequest request) {
     }
     
     if (target_inode == 0) {
-        printf("READ: File not found\n");
+        kprintf("READ: File not found\n");
         return 3;
     }
 
@@ -368,12 +368,12 @@ int8_t read(struct EXT2DriverRequest request) {
     struct EXT2Inode file_node = inodes[file_local_index % INODES_PER_TABLE];
     
     if ((file_node.i_mode & EXT2_S_IFREG) == 0) {
-        printf("READ: Not a regular file\n");
+        kprintf("READ: Not a regular file\n");
         return 1;
     }
     
     if (request.buffer_size < file_node.i_size) {
-        printf("READ: Buffer too small\n");
+        kprintf("READ: Buffer too small\n");
         return 2;
     }
 
@@ -390,7 +390,7 @@ int8_t read(struct EXT2DriverRequest request) {
         bytes_read += bytes_to_copy;
     }
 
-    printf("READ: SUCCESS, read %u bytes\n", bytes_read);
+    kprintf("READ: SUCCESS, read %u bytes\n", bytes_read);
     return 0;
 }
 
@@ -398,37 +398,37 @@ int8_t read(struct EXT2DriverRequest request) {
 
 // 1. TAMBAHKAN DEBUG DI AWAL write() function di ext2.c:
 int8_t write(struct EXT2DriverRequest *request) {
-    printf("WRITE DEBUG: Function called with:\n");
-    printf("  parent_inode = %u\n", request->parent_inode);
-    printf("  name = '%.*s'\n", request->name_len, request->name);
-    printf("  name_len = %u\n", request->name_len);
-    printf("  buffer_size = %u\n", request->buffer_size);
-    printf("  buf pointer = %p\n", request->buf);
+    kprintf("WRITE DEBUG: Function called with:\n");
+    kprintf("  parent_inode = %u\n", request->parent_inode);
+    kprintf("  name = '%.*s'\n", request->name_len, request->name);
+    kprintf("  name_len = %u\n", request->name_len);
+    kprintf("  buffer_size = %u\n", request->buffer_size);
+    kprintf("  buf pointer = %p\n", request->buf);
     
     if (request->buf && request->buffer_size > 0) {
-        printf("WRITE DEBUG: Buffer contents when entering write():\n");
-        printf("  First 16 bytes: ");
+        kprintf("WRITE DEBUG: Buffer contents when entering write():\n");
+        kprintf("  First 16 bytes: ");
         for(uint32_t i = 0; i < 16 && i < request->buffer_size; i++) {
-            printf("%02x ", ((uint8_t*)request->buf)[i]);
+            kprintf("%02x ", ((uint8_t*)request->buf)[i]);
         }
-        printf("\n");
-        printf("  As characters: ");
+        kprintf("\n");
+        kprintf("  As characters: ");
         for(uint32_t i = 0; i < 16 && i < request->buffer_size; i++) {
             uint8_t byte = ((uint8_t*)request->buf)[i];
             if(byte >= 32 && byte <= 126) {
-                printf("%c", byte);
+                kprintf("%c", byte);
             } else {
-                printf(".");
+                kprintf(".");
             }
         }
-        printf("\n");
+        kprintf("\n");
     }
     
-    printf("WRITE: Starting for ");
+    kprintf("WRITE: Starting for ");
     for (uint8_t i = 0; i < request->name_len; i++) {
-        printf("%c", request->name[i]);
+        kprintf("%c", request->name[i]);
     }
-    printf(", size=%u\n", request->buffer_size);
+    kprintf(", size=%u\n", request->buffer_size);
 
     // Validasi parameter
     if (!request) return -1;
@@ -465,7 +465,7 @@ int8_t write(struct EXT2DriverRequest *request) {
         char *entry_name = get_entry_name(entry);
         if (entry->name_len == request->name_len &&
             memcmp(entry_name, request->name, request->name_len) == 0) {
-            printf("WRITE: Duplicate file name\n");
+            kprintf("WRITE: Duplicate file name\n");
             return 1;
         }
         last_entry = entry;
@@ -475,7 +475,7 @@ int8_t write(struct EXT2DriverRequest *request) {
     // Alokasikan inode baru
     uint32_t new_inode = allocate_node();
     if (new_inode == 0) {
-        printf("WRITE: Failed to allocate inode\n");
+        kprintf("WRITE: Failed to allocate inode\n");
         return -1;
     }
 
@@ -517,7 +517,7 @@ int8_t write(struct EXT2DriverRequest *request) {
             (void)write_blocks(&dir_buf, parent_inode_data.i_block[0], 1);
             (void)write_blocks(&bgdt, 2, 1);
 
-            printf("WRITE: SUCCESS\n");
+            kprintf("WRITE: SUCCESS\n");
             return 0;
         }
     }
@@ -534,17 +534,17 @@ int8_t write(struct EXT2DriverRequest *request) {
         (void)write_blocks(&dir_buf, parent_inode_data.i_block[0], 1);
         (void)write_blocks(&bgdt, 2, 1);
 
-        printf("WRITE: SUCCESS (first entry or empty slot)\n");
+        kprintf("WRITE: SUCCESS (first entry or empty slot)\n");
         return 0;
     } else {
-        printf("WRITE: No space in directory\n");
+        kprintf("WRITE: No space in directory\n");
         return -1;
     }
 }
 
 // Deallocate blocks
 void deallocate_blocks(void *loc, uint32_t blocks) {
-    printf("DEBUG deallocate_blocks: Starting, blocks=%u\n", blocks);
+    kprintf("DEBUG deallocate_blocks: Starting, blocks=%u\n", blocks);
     
     uint32_t *block_list = (uint32_t *)loc;
     struct BlockBuffer block_bitmap;
@@ -602,12 +602,12 @@ void deallocate_blocks(void *loc, uint32_t blocks) {
     (void)write_blocks(&superblock, 1, 1);
     (void)write_blocks(&bgdt, 2, 1);
     
-    printf("DEBUG deallocate_blocks: Completed, freed %u blocks\n", deallocated_count);
+    kprintf("DEBUG deallocate_blocks: Completed, freed %u blocks\n", deallocated_count);
 }
 
 // Deallocate inode
 void deallocate_node(uint32_t inode) {
-    printf("DEBUG deallocate_node: Starting for inode %u\n", inode);
+    kprintf("DEBUG deallocate_node: Starting for inode %u\n", inode);
     
     uint32_t bgd_index = inode_to_bgd(inode);
     uint32_t local_index = inode_to_local(inode);
@@ -645,15 +645,15 @@ void deallocate_node(uint32_t inode) {
     (void)write_blocks(&superblock, 1, 1);
     (void)write_blocks(&bgdt, 2, 1);
     
-    printf("DEBUG deallocate_node: Completed\n");
+    kprintf("DEBUG deallocate_node: Completed\n");
 }
 
 // Delete file or directory
 int8_t delete(struct EXT2DriverRequest request) {
-    printf("DELETE: Starting for '%.*s'\n", request.name_len, request.name);
+    kprintf("DELETE: Starting for '%.*s'\n", request.name_len, request.name);
 
     if (request.parent_inode == 0 || request.name_len == 0) {
-        printf("DELETE: Invalid parameters\n");
+        kprintf("DELETE: Invalid parameters\n");
         return 3;
     }
 
@@ -670,7 +670,7 @@ int8_t delete(struct EXT2DriverRequest request) {
     struct EXT2Inode parent_node = inodes[parent_local % INODES_PER_TABLE];
 
     if ((parent_node.i_mode & EXT2_S_IFDIR) == 0) {
-        printf("DELETE: Parent is not directory\n");
+        kprintf("DELETE: Parent is not directory\n");
         return 3;
     }
 
@@ -694,11 +694,11 @@ int8_t delete(struct EXT2DriverRequest request) {
             // Check type match
             bool is_target_dir = (entry->file_type == EXT2_FT_DIR);
             if (request.is_directory && !is_target_dir) {
-                printf("DELETE: Target is not a directory\n");
+                kprintf("DELETE: Target is not a directory\n");
                 return 1;
             }
             if (!request.is_directory && is_target_dir) {
-                printf("DELETE: Target is a directory, not a file\n");
+                kprintf("DELETE: Target is a directory, not a file\n");
                 return 1;
             }
 
@@ -711,7 +711,7 @@ int8_t delete(struct EXT2DriverRequest request) {
     }
 
     if (!target_entry) {
-        printf("DELETE: Target not found\n");
+        kprintf("DELETE: Target not found\n");
         return 2;
     }
 
@@ -729,7 +729,7 @@ int8_t delete(struct EXT2DriverRequest request) {
     // Write directory block
     (void)write_blocks(&dir_buf, parent_node.i_block[0], 1);
 
-    printf("DELETE: SUCCESS\n");
+    kprintf("DELETE: SUCCESS\n");
     return 0;
 }
 

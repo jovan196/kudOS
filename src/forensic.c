@@ -62,9 +62,9 @@ int forensic_dump_memory_ex(const void *ptr, size_t n, uint32_t lba, const char*
         p += chunk; n -= chunk;
     }
     
-    printf("Forensic memory dump complete: %u blocks written starting at LBA %u\n", 
+    kprintf("Forensic memory dump complete: %u blocks written starting at LBA %u\n", 
            block_count, start_lba);
-    printf("Memory range: 0x%llx to 0x%llx (%llu bytes)\n", 
+    kprintf("Memory range: 0x%llx to 0x%llx (%llu bytes)\n", 
            header.memory_start, header.memory_start + header.memory_size, header.memory_size);
     
     return 0;
@@ -210,7 +210,7 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
     if (header.memory_size <= 1024*1024) { // 1MB max for direct verification
         buffer = (uint8_t*)kmalloc(header.memory_size);
         if (!buffer) {
-            printf("Forensic verify: Failed to allocate verification buffer\n");
+            kprintf("Forensic verify: Failed to allocate verification buffer\n");
             return false;
         }
         
@@ -235,7 +235,7 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
         if (checksum == header.checksum) {
             result = true;
         } else {
-            printf("Forensic verify: Checksum mismatch. Expected: %08x, Got: %08x\n", 
+            kprintf("Forensic verify: Checksum mismatch. Expected: %08x, Got: %08x\n", 
                   header.checksum, checksum);
             if (error_block) *error_block = 0; // Indicate general checksum error
         }
@@ -243,7 +243,7 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
         kfree(buffer);
     } else {
         // For large dumps, verify block by block
-        printf("Forensic verify: Large dump detected, verifying block by block\n");
+        kprintf("Forensic verify: Large dump detected, verifying block by block\n");
         
         result = true;
     }
@@ -255,24 +255,24 @@ bool forensic_verify_memory_dump(uint32_t first_lba, uint32_t *error_block) {
 bool forensic_validate_header(forensic_header_t* header) {
     // Check the magic number
     if (header->magic != FORENSIC_MAGIC) {
-        printf("Forensic header validation: Invalid magic number\n");
+        kprintf("Forensic header validation: Invalid magic number\n");
         return false;
     }
     
     // Check version (currently only version 1 is supported)
     if (header->version != 1) {
-        printf("Forensic header validation: Unsupported version %u\n", header->version);
+        kprintf("Forensic header validation: Unsupported version %u\n", header->version);
         return false;
     }
     
     // Check for reasonable values
     if (header->memory_size == 0 || header->memory_size > (1024*1024*1024)) { // 1GB max
-        printf("Forensic header validation: Invalid memory size\n");
+        kprintf("Forensic header validation: Invalid memory size\n");
         return false;
     }
     
     if (header->block_count < 2) { // At least header + 1 data block
-        printf("Forensic header validation: Invalid block count\n");
+        kprintf("Forensic header validation: Invalid block count\n");
         return false;
     }
     
@@ -313,9 +313,9 @@ int forensic_scan_for_signature(uint32_t start_lba, uint32_t blocks,
 
 /* Recover a deleted file by copying blocks */
 int forensic_recover_deleted_file(uint32_t start_lba, uint32_t blocks, const char* output_filename) {
-    printf("Forensic recovery: Would recover %u blocks starting at LBA %u\n", 
+    kprintf("Forensic recovery: Would recover %u blocks starting at LBA %u\n", 
            blocks, start_lba);
-    printf("  Target filename would be: %s\n", output_filename);
+    kprintf("  Target filename would be: %s\n", output_filename);
     
     // Implement needs :
     // 1. Allocate a new region on disk
@@ -347,7 +347,7 @@ int forensic_encrypt_disk_region(uint32_t start_lba, uint32_t blocks,
         (void)write_blocks(&blk, lba, 1);
     }
     
-    printf("Forensic encryption: Encrypted %u blocks starting at LBA %u\n", 
+    kprintf("Forensic encryption: Encrypted %u blocks starting at LBA %u\n", 
            blocks, start_lba);
     
     return 0;

@@ -19,7 +19,7 @@ void process_init(void) {
     // Create kernel process (PID 0)
     process_t* kernel_proc = (process_t*)kmalloc(sizeof(process_t));
     if (!kernel_proc) {
-        printf("PANIC: out of kernel heap while creating kernel_proc\n");
+        kprintf("PANIC: out of kernel heap while creating kernel_proc\n");
         while (1);
     }
     memset(kernel_proc, 0, sizeof(process_t));
@@ -33,7 +33,7 @@ void process_init(void) {
     process_table[0] = kernel_proc;
     current_process = kernel_proc;
     
-    printf("Process management initialized\n");
+    kprintf("Process management initialized\n");
 }
 
 process_t* process_create(const char* name) {
@@ -47,7 +47,7 @@ process_t* process_create(const char* name) {
     }
     
     if (slot == -1) {
-        printf("No free process slots\n");
+        kprintf("No free process slots\n");
         return NULL;
     }
     
@@ -86,7 +86,7 @@ process_t* process_create(const char* name) {
    
     process_table[slot] = proc;
    
-    printf("Created process %d: %s\n", proc->pid, proc->name);
+    kprintf("Created process %d: %s\n", proc->pid, proc->name);
     return proc;
 }
 
@@ -165,17 +165,17 @@ int process_load_elf(process_t* proc, void* elf_data) {
     // Verify ELF magic number
     uint32_t* magic = (uint32_t*)elf_header->e_ident;
     if (*magic != ELF_MAGIC) {
-        printf("Invalid ELF magic number: 0x%x\n", *magic);
+        kprintf("Invalid ELF magic number: 0x%x\n", *magic);
         return -1;
     }
     
     // Check if it's 32-bit ELF
     if (elf_header->e_ident[4] != 1) {
-        printf("Not a 32-bit ELF file\n");
+        kprintf("Not a 32-bit ELF file\n");
         return -1;
     }
     
-    printf("Loading ELF: entry=0x%x, phnum=%d\n", 
+    kprintf("Loading ELF: entry=0x%x, phnum=%d\n", 
            elf_header->e_entry, elf_header->e_phnum);
     
     // 1) Save CR3 kernel
@@ -183,7 +183,7 @@ int process_load_elf(process_t* proc, void* elf_data) {
     uint32_t old_cr3 = default_pd_phys;
 
     // 2) Switch CR3 ke PD user untuk mapping & memcpy
-    printf("Switching CR3: user pd_phys=0x%x\n", proc->pd_phys_base);
+    kprintf("Switching CR3: user pd_phys=0x%x\n", proc->pd_phys_base);
     paging_switch_physical(proc->pd_phys_base);
     
     // Load program segments
@@ -191,7 +191,7 @@ int process_load_elf(process_t* proc, void* elf_data) {
     
     for (int i = 0; i < elf_header->e_phnum; i++) {
         if (ph[i].p_type == PT_LOAD) {
-            printf("Loading segment %d: vaddr=0x%x, filesz=%d, memsz=%d\n",
+            kprintf("Loading segment %d: vaddr=0x%x, filesz=%d, memsz=%d\n",
                    i, ph[i].p_vaddr, ph[i].p_filesz, ph[i].p_memsz);
             
             // Allocate physical pages for this segment
@@ -202,7 +202,7 @@ int process_load_elf(process_t* proc, void* elf_data) {
                 uint32_t vaddr = segment_start + page*PAGE_SIZE;
                 int32_t frame = frame_alloc();
                 if (frame < 0) {
-                    printf("Failed to alloc frame for ELF segment\n");
+                    kprintf("Failed to alloc frame for ELF segment\n");
                     // Restore CR3 kernel before return
                     paging_switch_physical(old_cr3);
                     return -1;
@@ -235,7 +235,7 @@ int process_load_elf(process_t* proc, void* elf_data) {
         uint32_t vaddr = USER_STACK_TOP - USER_STACK_SIZE + page*PAGE_SIZE;
         int32_t frame = frame_alloc();
         if (frame < 0) {
-            printf("Failed to alloc frame for user stack\n");
+            kprintf("Failed to alloc frame for user stack\n");
             paging_switch_physical(old_cr3);
             return -1;
         }
@@ -249,7 +249,7 @@ int process_load_elf(process_t* proc, void* elf_data) {
     // Set process entry point
     proc->eip = elf_header->e_entry;
     
-    printf("ELF loaded successfully. Entry point: 0x%x\n", proc->eip);
+    kprintf("ELF loaded successfully. Entry point: 0x%x\n", proc->eip);
     return 0;
 }
 

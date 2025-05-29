@@ -13,7 +13,7 @@ extern void syscall_handler_asm(void);
 void syscall_init(void) {
     // Set up INT 0x80 for system calls
     set_interrupt_gate(0x80, syscall_handler_asm, 3); // DPL=3 for user access
-    printf("System call interface initialized (INT 0x80)\n");
+    kprintf("System call interface initialized (INT 0x80)\n");
 }
 
 void syscall_handler(struct InterruptFrame* frame) {
@@ -62,7 +62,7 @@ void syscall_handler(struct InterruptFrame* frame) {
             break;
             
         default:
-            printf("Unknown system call: %d\n", frame->eax);
+            kprintf("Unknown system call: %d\n", frame->eax);
             frame->eax = -1;
             break;
     }
@@ -145,7 +145,7 @@ int sys_get_key(void) {
 
 void sys_exit(int status) {
     if (current_process) {
-        printf("Process %d (%s) exited with status %d\n", 
+        kprintf("Process %d (%s) exited with status %d\n", 
                current_process->pid, current_process->name, status);
         current_process->exit_status = status;
         current_process->state = PROCESS_ZOMBIE;
@@ -157,9 +157,9 @@ void sys_exit(int status) {
         
         // For now, just switch back to kernel
         // In a real OS, we'd schedule another process
-        printf("Returning to kernel...\n");
+        kprintf("Returning to kernel...\n");
     } else {
-        printf("sys_exit called with no current process!\n");
+        kprintf("sys_exit called with no current process!\n");
     }
     
     // Infinite loop to prevent returning to user space

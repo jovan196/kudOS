@@ -75,23 +75,23 @@ bool dma_set_address(uint8_t channel, void* address, uint16_t count, bool read) 
     if (channel <= 3) {
         // First DMA controller (8-bit transfers)
         if (phys_addr > 0xFFFFFF) { // 24-bit address limit 
-            printf("DMA Error: Address 0x%x exceeds 24-bit limit\n", phys_addr);
+            kprintf("DMA Error: Address 0x%x exceeds 24-bit limit\n", phys_addr);
             return false;
         }
         // Check 64K boundary crossing
         if ((phys_addr & 0xFFFF0000) != (end_addr & 0xFFFF0000)) {
-            printf("DMA Error: Transfer would cross 64K boundary\n");
+            kprintf("DMA Error: Transfer would cross 64K boundary\n");
             return false;
         }
     } else {
         // Second DMA controller (16-bit transfers)
         if (phys_addr > 0xFFFFFFFF) { // 32-bit address limit
-            printf("DMA Error: Address 0x%x exceeds 32-bit limit\n", phys_addr);
+            kprintf("DMA Error: Address 0x%x exceeds 32-bit limit\n", phys_addr);
             return false;
         }
         // Check 128K boundary crossing for 16-bit channels
         if ((phys_addr & 0xFFFE0000) != (end_addr & 0xFFFE0000)) {
-            printf("DMA Error: Transfer would cross 128K boundary\n");
+            kprintf("DMA Error: Transfer would cross 128K boundary\n");
             return false;
         }
     }

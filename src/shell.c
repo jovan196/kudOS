@@ -18,7 +18,7 @@ extern uint8_t _fs_test_buf[];
 void shell_editor(void) {
     char c;
     clear_display();
-    printf("Ketikkan sesuatu (tekan tombol ESC untuk keluar): ");
+    kprintf("Ketikkan sesuatu (tekan tombol ESC untuk keluar): ");
     while (true) {
         keyboard_state_activate();
         while (keyboard_state.keyboard_input_on);
@@ -46,7 +46,7 @@ void shell_main(void) {
     while (true) {
         // Only show prompt when not in scrollback mode
         if (!is_in_scrollback_mode()) {
-            printf("kudOS> ");
+            kprintf("kudOS> ");
             int pos = 0;
             char c;
             do {
@@ -73,7 +73,7 @@ void shell_main(void) {
                 }
                 
                 if (c == '\r' || c == '\n') {
-                    printf("\n");
+                    kprintf("\n");
                     break;
                 } else if (c == '\b') {
                     if (pos > 0) {
@@ -95,41 +95,41 @@ void shell_main(void) {
             
             // Simple command handling
             if (strcmp(buf, "help") == 0) {
-            printf("Perintah tersedia:\n");
-            printf("help                    : menampilkan daftar perintah\n");
-            printf("clear                   : membersihkan buffer layar\n");
-            printf("edit                    : membuka text editor\n");
-            printf("restart                 : restart sistem\n");
-            printf("pci                     : scan dan tampilkan perangkat PCI\n");
-            printf("memtest                 : test memori dan DMA\n");
-            printf("\nFilesystem Commands:\n");
-            printf("fs_test write <name> <size> : tulis file ke filesystem\n");
-            printf("fs_test read <name>         : baca file dari filesystem\n");
-            printf("fs_test delete <name>       : hapus file dari filesystem\n");
-            printf("delete <filename>           : hapus file tertentu\n");
-            printf("\nDelete Test Commands:\n");
-            printf("test_delete                 : jalankan comprehensive delete test\n");
-            printf("simple_delete               : jalankan simple delete test\n");
-            printf("debug_parent                : debug parent inode info\n");
-            printf("debug_fs                    : debug filesystem state\n");
-            printf("test_comprehensive         : jalankan semua test delete\n");
-            printf("\nNavigasi:\n");
-            printf("↑/↓           : scroll sejarah terminal\n");
-            printf("Page Up/Down  : scroll 10 baris sekaligus\n");
+            kprintf("Perintah tersedia:\n");
+            kprintf("help                    : menampilkan daftar perintah\n");
+            kprintf("clear                   : membersihkan buffer layar\n");
+            kprintf("edit                    : membuka text editor\n");
+            kprintf("restart                 : restart sistem\n");
+            kprintf("pci                     : scan dan tampilkan perangkat PCI\n");
+            kprintf("memtest                 : test memori dan DMA\n");
+            kprintf("\nFilesystem Commands:\n");
+            kprintf("fs_test write <name> <size> : tulis file ke filesystem\n");
+            kprintf("fs_test read <name>         : baca file dari filesystem\n");
+            kprintf("fs_test delete <name>       : hapus file dari filesystem\n");
+            kprintf("delete <filename>           : hapus file tertentu\n");
+            kprintf("\nDelete Test Commands:\n");
+            kprintf("test_delete                 : jalankan comprehensive delete test\n");
+            kprintf("simple_delete               : jalankan simple delete test\n");
+            kprintf("debug_parent                : debug parent inode info\n");
+            kprintf("debug_fs                    : debug filesystem state\n");
+            kprintf("test_comprehensive         : jalankan semua test delete\n");
+            kprintf("\nNavigasi:\n");
+            kprintf("↑/↓           : scroll sejarah terminal\n");
+            kprintf("Page Up/Down  : scroll 10 baris sekaligus\n");
 
             } else if (strcmp(buf, "clear") == 0) {
                 clear_display();
             } else if (strcmp(buf, "pci") == 0) {
-                printf("Current PCI devices:\n");
+                kprintf("Current PCI devices:\n");
                 
                 // Show current device list from cache
                 for (int i = 0; i < _device_count; i++) {
                     print_pci_device(&_devices[i]);
                 }
                 
-                printf("\nPCI scan complete.\n");
+                kprintf("\nPCI scan complete.\n");
             } else if (strcmp(buf, "restart") == 0) {
-                printf("Restarting...\n");
+                kprintf("Restarting...\n");
                 // Reset via keyboard controller
                 out(0x64, 0xFE);
             } else if (strcmp(buf, "edit") == 0) {
@@ -150,7 +150,7 @@ void shell_main(void) {
                 if (strlen(filename) > 0) {
                     fs_test_delete(filename, false);
                 } else {
-                    printf("Usage: delete <filename>\n");
+                    kprintf("Usage: delete <filename>\n");
                 }
             } else if (memcmp(buf, "fs_test ", 8) == 0) {
                 // parse "fs_test <cmd> <name> [size]"
@@ -174,15 +174,15 @@ void shell_main(void) {
                 } else if (strcmp(cmd, "delete") == 0) {
                     fs_test_delete(name, false);
                 } else {
-                    printf("Usage: fs_test write <name> <size> | fs_test read <name> | fs_test delete <name>\n");
+                    kprintf("Usage: fs_test write <name> <size> | fs_test read <name> | fs_test delete <name>\n");
                 }
                 } else if (strcmp(buf, "debug_parent") == 0) {
                     debug_parent_inode();
                 } else if (strcmp(buf, "simple_delete") == 0) {
                     simple_delete_test();
             } else if (pos > 0) {
-                printf("Perintah tidak diketahui: %s\n", buf);
-                printf("Ketik 'help' untuk menampilkan daftar perintah\n");
+                kprintf("Perintah tidak diketahui: %s\n", buf);
+                kprintf("Ketik 'help' untuk menampilkan daftar perintah\n");
             }
             
         } else {
@@ -194,7 +194,7 @@ void shell_main(void) {
             // Check if we've exited scrollback mode
             if (!is_in_scrollback_mode()) {
                 // Redraw prompt
-                printf("kudOS> ");
+                kprintf("kudOS> ");
             }
         }
     }

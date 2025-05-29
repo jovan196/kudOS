@@ -71,29 +71,40 @@ struct EXT2Superblock
     uint32_t s_free_blocks_count; // 32bit value indicating the total number of free blocks, including the number of reserved blocks
     uint32_t s_free_inodes_count; // 32bit value indicating the total number of free inodes. This is a sum of all free inodes of all the block groups.
     uint32_t s_first_data_block;  // 32bit value identifying the first data block, in other word the id of the block containing the superblock structure.
-    uint32_t s_first_ino;         // 32bit value indicating the first inode that can be used. Set this to 1, indicating root inode (maybe)
+
+    /* --- ext2 tambahan agar Linux happy --- */
+    uint32_t s_log_block_size;      // 0 ⇒ block size = 1024 << 0 = 1024
+    uint32_t s_log_frag_size;       // sama seperti block_size
 
     uint32_t s_blocks_per_group;
-    /** 32bit value indicating the total number of blocks per group.
-     *  This value in combination with s_first_data_block can be used to determine the block groups boundaries.
-     *  Due to volume size boundaries, the last block group might have a smaller number of blocks than what is specified in this field. */
-
     uint32_t s_frags_per_group;
-    /**
-     * 32bit value indicating the total number of fragments per group. It is also used to determine the size of the block bitmap of each block group.
-     */
-
     uint32_t s_inodes_per_group;
-    /**
-     * 32bit value indicating the total number of inodes per group. This is also used to determine the size of the inode bitmap of each block group.
-     * Note that you cannot have more than (block size in bytes * 8) inodes per group as the inode bitmap must fit within a single block.
-     * This value must be a perfect multiple of the number of inodes that can fit in a block ((1024<<s_log_block_size)/s_inode_size).
-     */
 
-    uint16_t s_magic; // 16bit value indicating the file system type. For ext2, this value is 0xEF53.(DEFINE as EXT2_SUPER_MAGIC)
+    uint16_t s_magic;               // 0xEF53
+    uint16_t s_state;               // 1 = cleanly unmounted
+    uint16_t s_errors;              // 1 = continue as read-only
+    uint16_t s_minor_rev_level;     // biasanya 0
 
-    uint8_t s_prealloc_blocks;     // 8bit value indicating the number of blocks to preallocate for files.
-    uint8_t s_prealloc_dir_blocks; // 8bit value indicating the number of blocks to preallocate for directories.
+    uint32_t s_lastcheck;           // waktu last consistency check (unix epoch)
+    uint32_t s_checkinterval;       // interval antar check
+    uint32_t s_creator_os;          // 0 = Linux
+    uint32_t s_rev_level;           // 1 = dynamic inode size
+
+    uint16_t s_def_resuid;          // default uid bantalan
+    uint16_t s_def_resgid;          // default gid bantalan
+
+    uint32_t s_first_ino;           /* inode pertama untuk file biasa (biasanya 11) */
+    uint16_t s_inode_size;          // ukuran struktur inode (128)
+    uint16_t s_block_group_nr;      // ID grup (0)
+
+    /* Sisanya (UUID, label, mount-point, feature flags, padding…) bisa difill dengan 0 */
+    uint8_t  s_uuid[16];
+    char     s_volume_name[16];
+    char     s_last_mounted[64];
+    uint32_t s_feature_compat;
+    uint32_t s_feature_incompat;
+    uint32_t s_feature_ro_compat;
+    uint8_t  s_padding[940];        // Sampai mencapai 1024-byte superblock
 
 } __attribute__((packed));
 

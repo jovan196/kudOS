@@ -85,7 +85,7 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
     kprintf("  First 4 bytes (hex): ");
     for(uint32_t i = 0; i < 4 && i < file_size; i++) {
         uint8_t byte = data[i];
-        kprintf("%02x ", byte);
+        kprintf("0x%x ", byte);
     }
     kprintf("\n");
     
@@ -124,7 +124,7 @@ void allocate_node_blocks(const uint8_t *ptr, struct EXT2Inode *node, uint32_t p
                 // Verifikasi hasil copy
                 kprintf("Block data (first 4 bytes): ");
                 for(uint32_t j = 0; j < 4 && j < bytes_to_write; j++) {
-                    kprintf("%02x ", block_buf.buf[j]);
+                    kprintf("0x%x ", block_buf.buf[j]);
                 }
                 kprintf("\n");
                 
@@ -170,7 +170,7 @@ void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t paren
     
     kprintf("INIT_DIRECTORY_TABLE: Buffer cleared. First 8 bytes: ");
     for(uint32_t i = 0; i < 8; i++) {
-        kprintf("%02x ", buffer.buf[i]);
+        kprintf("%2x ", buffer.buf[i]);
     }
     kprintf("\n");
 
@@ -196,7 +196,7 @@ void init_directory_table(struct EXT2Inode *node, uint32_t inode, uint32_t paren
 
     kprintf("INIT_DIRECTORY_TABLE: Directory entries created. Buffer check: ");
     for(uint32_t i = 0; i < 16; i++) {
-        kprintf("%02x ", buffer.buf[i]);
+        kprintf("0x%x ", buffer.buf[i]);
     }
     kprintf("\n");
 
@@ -247,14 +247,15 @@ uint32_t allocate_node(void) {
         uint32_t bit_idx = inode_bit % 8;
 
         if ((inode_bitmap.buf[byte_idx] & (1 << bit_idx)) == 0) {
-            inode_bitmap.buf[byte_idx] |= (1 << bit_idx);
-            (void)write_blocks(&inode_bitmap, bgdt.table[0].bg_inode_bitmap, 1);
+        inode_bitmap.buf[byte_idx] |= (1 << bit_idx);
+        // Tulis kembali inode bitmap
+        (void)write_blocks(&inode_bitmap, bgdt.table[0].bg_inode_bitmap, 1);
 
-            bgdt.table[0].bg_free_inodes_count--;
-            superblock.s_free_inodes_count--;
-
-            (void)write_blocks(&bgdt, 2, 1);
-            (void)write_blocks(&superblock, 1, 1);
+        // Update counters
+        bgdt.table[0].bg_free_inodes_count--;
+        superblock.s_free_inodes_count--;
+        (void)write_blocks(&bgdt, 2, 1);
+        (void)write_blocks(&superblock, 1, 1);
 
             uint32_t new_inode = inode_bit + 1;
             kprintf("DEBUG: Allocated inode %u successfully\n", new_inode);
@@ -304,7 +305,8 @@ int8_t read_directory(struct EXT2DriverRequest *request) {
         if (entry->name_len == request->name_len &&
             memcmp(entry_name, request->name, request->name_len) == 0 &&
             entry->file_type == EXT2_FT_DIR) {
-            *((uint32_t *)request->buf) = entry->inode;
+            if (request->buf)
+                *((uint32_t *)request->buf) = entry->inode;
             return 0;
         }
         offset += entry->rec_len;
@@ -409,7 +411,7 @@ int8_t write(struct EXT2DriverRequest *request) {
         kprintf("WRITE DEBUG: Buffer contents when entering write():\n");
         kprintf("  First 16 bytes: ");
         for(uint32_t i = 0; i < 16 && i < request->buffer_size; i++) {
-            kprintf("%02x ", ((uint8_t*)request->buf)[i]);
+            kprintf("0x%x ", ((uint8_t*)request->buf)[i]);
         }
         kprintf("\n");
         kprintf("  As characters: ");
@@ -486,6 +488,9 @@ int8_t write(struct EXT2DriverRequest *request) {
         new_node.i_mode = EXT2_S_IFDIR;
         init_directory_table(&new_node, new_inode, request->parent_inode);
         bgdt.table[parent_bgd].bg_used_dirs_count++;
+        // Update BGDT & Superblock untuk direktori baru
+        (void)write_blocks(&bgdt, 2, 1);
+        (void)write_blocks(&superblock, 1, 1);
     } else {
         new_node.i_mode = EXT2_S_IFREG;
         new_node.i_size = request->buffer_size;
@@ -496,6 +501,10 @@ int8_t write(struct EXT2DriverRequest *request) {
         }
     }
     sync_node(&new_node, new_inode);
+    // Setelah inode tersimpan, update free inode counter
+    // (allocate_node sudah mengurangi, tapi sync_node tidak menulis counters)
+    (void)write_blocks(&superblock, 1, 1);
+    (void)write_blocks(&bgdt, 2, 1);
 
     uint16_t new_entry_size = get_entry_record_len(request->name_len);
 
@@ -513,7 +522,8 @@ int8_t write(struct EXT2DriverRequest *request) {
             new_entry->file_type = (request->buffer_size == 0) ? EXT2_FT_DIR : EXT2_FT_REG_FILE;
             new_entry->rec_len = space_left;
             memcpy(get_entry_name(new_entry), request->name, request->name_len);
-
+            
+            // Tulis kembali direktori & BGDT
             (void)write_blocks(&dir_buf, parent_inode_data.i_block[0], 1);
             (void)write_blocks(&bgdt, 2, 1);
 
@@ -531,6 +541,7 @@ int8_t write(struct EXT2DriverRequest *request) {
         new_entry->rec_len = BLOCK_SIZE - offset;
         memcpy(get_entry_name(new_entry), request->name, request->name_len);
 
+        // Tulis kembali direktori & BGDT
         (void)write_blocks(&dir_buf, parent_inode_data.i_block[0], 1);
         (void)write_blocks(&bgdt, 2, 1);
 
@@ -728,6 +739,9 @@ int8_t delete(struct EXT2DriverRequest request) {
 
     // Write directory block
     (void)write_blocks(&dir_buf, parent_node.i_block[0], 1);
+    // Setelah dealloc, update superblock & BGDT
+    (void)write_blocks(&superblock, 1, 1);
+    (void)write_blocks(&bgdt, 2, 1);
 
     kprintf("DELETE: SUCCESS\n");
     return 0;
@@ -746,13 +760,33 @@ void create_ext2(void) {
     superblock.s_free_inodes_count = superblock.s_inodes_count - 1;
     superblock.s_free_blocks_count = superblock.s_blocks_count - 3 - INODES_TABLE_BLOCK_COUNT;
     superblock.s_first_data_block = 1;
-    superblock.s_first_ino = 1;
-    superblock.s_blocks_per_group = BLOCKS_PER_GROUP;
-    superblock.s_frags_per_group = BLOCKS_PER_GROUP;
-    superblock.s_inodes_per_group = INODES_PER_GROUP;
-    superblock.s_magic = EXT2_SUPER_MAGIC;
-    superblock.s_prealloc_blocks = 0;
-    superblock.s_prealloc_dir_blocks = 0;
+    superblock.s_first_ino          = 11;    // minimal standard ext2
+    /* --- ext2 tambahan --- */
+    superblock.s_log_block_size     = 0;     // block=1024
+    superblock.s_log_frag_size      = 0;
+
+    superblock.s_blocks_per_group   = BLOCKS_PER_GROUP;
+    superblock.s_frags_per_group    = BLOCKS_PER_GROUP;
+    superblock.s_inodes_per_group   = INODES_PER_GROUP;
+
+    superblock.s_magic              = EXT2_SUPER_MAGIC;
+    superblock.s_state              = 1;     // cleanly unmounted
+    superblock.s_errors             = 1;     // read-only on error
+    superblock.s_minor_rev_level    = 0;
+
+    superblock.s_lastcheck          = 0;
+    superblock.s_checkinterval      = 0;
+    superblock.s_creator_os         = 0;     // Linux
+    superblock.s_rev_level          = 1;     // dynamic
+
+    superblock.s_def_resuid         = 0;
+    superblock.s_def_resgid         = 0;
+
+    superblock.s_first_ino          = 11;
+    superblock.s_inode_size         = sizeof(struct EXT2Inode); // 128
+    superblock.s_block_group_nr     = 0;
+    // Zero out the rest of the superblock
+
 
     (void)write_blocks(&superblock, 1, 1);
 
@@ -780,20 +814,23 @@ void create_ext2(void) {
     }
     (void)write_blocks(&bitmap, block_bitmap_block, 1);
 
-    // Initialize inode bitmap (inode 1 = root)
+    // Initialize inode bitmap (reserve inode 1 dan inode 2 sebagai root)
     memset(&bitmap, 0, sizeof(bitmap));
-    bitmap.buf[0] |= 1 << 0;
+    bitmap.buf[0] |= (1 << 0)    // inode 1: reserved
+                   | (1 << 1);   // inode 2: root directory
     (void)write_blocks(&bitmap, inode_bitmap_block, 1);
 
-    // Initialize root inode
+    // Initialize root inode (inode 2)
     struct BlockBuffer inode_table_buf;
     memset(&inode_table_buf, 0, sizeof(inode_table_buf));
     struct EXT2Inode *inode_table = (struct EXT2Inode *)inode_table_buf.buf;
 
-    init_directory_table(&inode_table[0], 1, 1);
-    inode_table[0].i_mode = EXT2_S_IFDIR;
+    // posisi [1] di array = inode number 2
+    init_directory_table(&inode_table[1], 2, 2);
+    inode_table[1].i_mode = EXT2_S_IFDIR;
     
     (void)write_blocks(&inode_table_buf, inode_table_block, 1);
+    (void)write_blocks(&superblock, 1, 1);  // SB di block index 1
 }
 
 // Initialize filesystem

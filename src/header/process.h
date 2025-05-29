@@ -10,9 +10,10 @@
 #define USER_STACK_TOP 0xC0000000  // User stack grows down from here
 
 typedef enum {
-    PROCESS_READY,
-    PROCESS_RUNNING,
-    PROCESS_BLOCKED,
+    PROCESS_READY = 0,
+    PROCESS_RUNNING = 1,
+    PROCESS_BLOCKED = 2,
+    PROCESS_TERMINATED = 3,
     PROCESS_ZOMBIE,
     PROCESS_DEAD
 } process_state_t;

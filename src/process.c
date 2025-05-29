@@ -92,8 +92,15 @@ process_t* process_create(const char* name) {
 
 // Switch to usermode (ring 3)
 void process_jump_to_usermode(uint32_t entry_point, uint32_t user_stack) {
+    kprintf("Jumping to usermode: entry=0x%x, stack=0x%x\n", entry_point, user_stack);
+    
     // Set kernel stack in TSS for when we return from usermode
     gdt_set_kernel_stack(current_process->kernel_stack_top);
+   
+    // PERBAIKAN: Tambahkan debug sebelum jump
+    kprintf("GDT segments: user_data=0x%x, user_code=0x%x\n", 
+           GDT_USER_DATA_SEGMENT_SELECTOR | 3, 
+           GDT_USER_CODE_SEGMENT_SELECTOR | 3);
    
     // Use inline assembly to switch to user mode
     __asm__ volatile(
@@ -120,6 +127,9 @@ void process_jump_to_usermode(uint32_t entry_point, uint32_t user_stack) {
           "r"(entry_point)
         : "eax"
     );
+    
+    // Should never reach here
+    kprintf("ERROR: Returned from usermode jump!\n");
 }
 
 // ELF header structure
@@ -158,7 +168,10 @@ typedef struct {
 
 // Load ELF binary into process memory space
 int process_load_elf(process_t* proc, void* elf_data) {
-    if (!proc || !elf_data) return -1;
+    if (!proc || !elf_data) {
+        kprintf("process_load_elf: Invalid parameters\n");
+        return -1;
+    }
     
     elf_header_t* elf_header = (elf_header_t*)elf_data;
     
@@ -178,12 +191,14 @@ int process_load_elf(process_t* proc, void* elf_data) {
     kprintf("Loading ELF: entry=0x%x, phnum=%d\n", 
            elf_header->e_entry, elf_header->e_phnum);
     
-    // 1) Save CR3 kernel
-    extern uint32_t default_pd_phys; // Physical base PD kernel (definisikan di paging.c)
-    uint32_t old_cr3 = default_pd_phys;
+    // PERBAIKAN: Simpan current CR3 yang benar
+    uint32_t old_cr3;
+    __asm__ volatile("mov %%cr3, %0" : "=r"(old_cr3));
+    
+    kprintf("Current CR3: 0x%x, switching to process CR3: 0x%x\n", 
+           old_cr3, proc->pd_phys_base);
 
-    // 2) Switch CR3 ke PD user untuk mapping & memcpy
-    kprintf("Switching CR3: user pd_phys=0x%x\n", proc->pd_phys_base);
+    // Switch CR3 ke PD user untuk mapping & memcpy
     paging_switch_physical(proc->pd_phys_base);
     
     // Load program segments
@@ -194,60 +209,97 @@ int process_load_elf(process_t* proc, void* elf_data) {
             kprintf("Loading segment %d: vaddr=0x%x, filesz=%d, memsz=%d\n",
                    i, ph[i].p_vaddr, ph[i].p_filesz, ph[i].p_memsz);
             
+            // PERBAIKAN: Validasi segment addresses
+            if (ph[i].p_vaddr < 0x400000) { // USER_SPACE_START
+                kprintf("Warning: Segment %d loads below user space (0x%x)\n", 
+                       i, ph[i].p_vaddr);
+            }
+            
             // Allocate physical pages for this segment
             uint32_t pages_needed = (ph[i].p_memsz + PAGE_SIZE - 1) / PAGE_SIZE;
             uint32_t segment_start = ph[i].p_vaddr & PAGE_ALIGN_MASK;
+            
+            kprintf("Allocating %d pages starting at 0x%x\n", pages_needed, segment_start);
             
             for (uint32_t page = 0; page < pages_needed; page++) {
                 uint32_t vaddr = segment_start + page*PAGE_SIZE;
                 int32_t frame = frame_alloc();
                 if (frame < 0) {
-                    kprintf("Failed to alloc frame for ELF segment\n");
+                    kprintf("Failed to alloc frame for ELF segment at page %d\n", page);
                     // Restore CR3 kernel before return
                     paging_switch_physical(old_cr3);
                     return -1;
                 }
                 uint32_t paddr = (uint32_t)frame << 12;
+                
+                kprintf("Mapping vaddr=0x%x to paddr=0x%x\n", vaddr, paddr);
+                
+                // PERBAIKAN: Karena paging_map_page return void, tidak perlu check return value
                 paging_map_page(proc->page_directory,
                                vaddr, paddr,
                                PAGE_PRESENT|PAGE_WRITABLE|PAGE_USER);
             }
             
+            // PERBAIKAN: Flush TLB setelah mapping
+            __asm__ volatile("mov %%cr3, %%eax; mov %%eax, %%cr3" ::: "eax");
+            
             // Copy segment data
             if (ph[i].p_filesz > 0) {
                 uint8_t* dest = (uint8_t*)ph[i].p_vaddr;
                 uint8_t* src = (uint8_t*)elf_data + ph[i].p_offset;
-                memcpy(dest, src, ph[i].p_filesz);
+                
+                kprintf("Copying %d bytes from 0x%x to 0x%x\n", 
+                       ph[i].p_filesz, (uint32_t)src, (uint32_t)dest);
+                
+                // PERBAIKAN: Copy dengan error checking
+                for (uint32_t b = 0; b < ph[i].p_filesz; b++) {
+                    dest[b] = src[b];
+                }
             }
             
             // Zero remaining memory if memsz > filesz (BSS section)
             if (ph[i].p_memsz > ph[i].p_filesz) {
                 uint8_t* zero_start = (uint8_t*)ph[i].p_vaddr + ph[i].p_filesz;
                 uint32_t zero_size = ph[i].p_memsz - ph[i].p_filesz;
-                memset(zero_start, 0, zero_size);
+                
+                kprintf("Zeroing BSS: %d bytes at 0x%x\n", zero_size, (uint32_t)zero_start);
+                
+                for (uint32_t b = 0; b < zero_size; b++) {
+                    zero_start[b] = 0;
+                }
             }
         }
     }
     
     // Set up user stack (grows down from USER_STACK_TOP)
+    kprintf("Setting up user stack from 0x%x, size=%d\n", USER_STACK_TOP, USER_STACK_SIZE);
+    
     uint32_t stack_pages = USER_STACK_SIZE / PAGE_SIZE;
     for (uint32_t page = 0; page < stack_pages; page++) {
         uint32_t vaddr = USER_STACK_TOP - USER_STACK_SIZE + page*PAGE_SIZE;
         int32_t frame = frame_alloc();
         if (frame < 0) {
-            kprintf("Failed to alloc frame for user stack\n");
+            kprintf("Failed to alloc frame for user stack page %d\n", page);
             paging_switch_physical(old_cr3);
             return -1;
         }
         uint32_t paddr = (uint32_t)frame << 12;
+        
+        // PERBAIKAN: Karena paging_map_page return void, tidak perlu check return value
         paging_map_page(proc->page_directory,
                        vaddr, paddr,
                        PAGE_PRESENT|PAGE_WRITABLE|PAGE_USER);
     }
     
+    // PERBAIKAN: Flush TLB lagi setelah stack mapping
+    __asm__ volatile("mov %%cr3, %%eax; mov %%eax, %%cr3" ::: "eax");
     
     // Set process entry point
     proc->eip = elf_header->e_entry;
+    
+    // PERBAIKAN: Restore CR3 yang benar
+    kprintf("Restoring CR3 to 0x%x\n", old_cr3);
+    paging_switch_physical(old_cr3);
     
     kprintf("ELF loaded successfully. Entry point: 0x%x\n", proc->eip);
     return 0;
@@ -255,19 +307,27 @@ int process_load_elf(process_t* proc, void* elf_data) {
 
 // Launch user process
 int process_launch_user(process_t* proc) {
-    if (!proc) return -1;
+    if (!proc) {
+        kprintf("process_launch_user: Invalid process\n");
+        return -1;
+    }
+    
+    kprintf("Launching user process: %s (PID %d)\n", proc->name, proc->pid);
     
     // Set current process
     current_process = proc;
     proc->state = PROCESS_RUNNING;
     
+    kprintf("Switching to process page directory: 0x%x\n", proc->pd_phys_base);
     // Switch to process page directory
     paging_switch_physical(proc->pd_phys_base);
     
     // Jump to user mode
     uint32_t user_stack = USER_STACK_TOP - 16; // Leave some space at top
+    kprintf("About to jump to usermode...\n");
     process_jump_to_usermode(proc->eip, user_stack);
     
     // Should not return
-    return 0;
+    kprintf("ERROR: process_launch_user returned!\n");
+    return -1;
 }

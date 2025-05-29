@@ -35,7 +35,7 @@ static const char* _pci_class_names[] = {
  * Print formatted device info
  */
 void print_pci_device(pci_device_info_t* device) {
-    kprintf("  PCI %02x:%02x.%x: Vendor=%04x Device=%04x Class=%02x Subclass=%02x\n", 
+    kprintf("  PCI 0x%x:0x%x.%x: Vendor=%04x Device=%04x Class=0x%x Subclass=0x%x\n", 
            device->bus, device->device, device->function,
            device->vendor_id, device->device_id,
            device->class_code, device->subclass_code);
@@ -253,9 +253,9 @@ void pci_hotplug_poll(void) {
                     
                     // Only print during initial scan
                     if (!_initial_scan_done) {
-                        kprintf("PCI device at %02x:%02x.%x\n", bus, dev, func);
+                        kprintf("PCI device at 0x%x:0x%x.%x\n", bus, dev, func);
                         kprintf("  Vendor: %04x, Device: %04x\n", vendor, device_id);
-                        kprintf("  Class: %s (%02x)\n", 
+                        kprintf("  Class: %s (0x%x)\n", 
                                pci_get_device_class_string(_devices[_device_count].class_code),
                                _devices[_device_count].class_code);
                     }

@@ -3,10 +3,11 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include "disk.h"
 
 #define FS_TEST_BUF_BLOCKS 16
 
-extern uint8_t _fs_test_buf[FS_TEST_BUF_BLOCKS * 512];
+extern uint8_t _fs_test_buf[FS_TEST_BUF_BLOCKS * BLOCK_SIZE];
 
 uint32_t parse_uint(const char *s);
 void fs_test_write(const char *name, uint32_t size);
